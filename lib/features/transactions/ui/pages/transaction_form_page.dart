@@ -889,10 +889,7 @@ class _TransactionFormPageState extends ConsumerState<TransactionFormPage> {
                   ),
                 ),
                 TextButton.icon(
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute(
-                        builder: (_) => const CreditCardFormPage()),
-                  ),
+                  onPressed: () => context.push(RouteNames.creditCardForm),
                   icon: const Icon(Icons.add, size: 16),
                   label: const Text('Cadastrar Cartão'),
                 ),
@@ -948,10 +945,7 @@ class _TransactionFormPageState extends ConsumerState<TransactionFormPage> {
               Align(
                 alignment: Alignment.centerRight,
                 child: TextButton.icon(
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute(
-                        builder: (_) => const CreditCardFormPage()),
-                  ),
+                  onPressed: () => context.push(RouteNames.creditCardForm),
                   icon: const Icon(Icons.add, size: 14),
                   label:
                       const Text('Novo Cartão', style: TextStyle(fontSize: 12)),

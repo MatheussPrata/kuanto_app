@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:kuanto_app/core/theme/app_theme.dart';
+import 'package:kuanto_app/core/design_system/design_system.dart';
 import 'package:kuanto_app/core/utils/formatters.dart';
 import 'package:kuanto_app/features/tags/models/tag_models.dart';
 import 'package:kuanto_app/features/transactions/models/transaction_models.dart';
@@ -11,6 +11,7 @@ class TransactionTile extends StatelessWidget {
   final TagModel? tag;
   final VoidCallback? onTap;
   final VoidCallback? onDelete;
+  final bool isPrivate;
 
   const TransactionTile({
     super.key,
@@ -18,12 +19,15 @@ class TransactionTile extends StatelessWidget {
     this.tag,
     this.onTap,
     this.onDelete,
+    this.isPrivate = false,
   });
 
   @override
   Widget build(BuildContext context) {
+    final k = context.kuanto;
+    final c = k.colors;
     final isExpense = transaction.isExpense;
-    final color = isExpense ? AppColors.expense : AppColors.income;
+    final color = isExpense ? c.expense : c.income;
     final sign = isExpense ? '-' : '+';
     final tagModel = tag;
 
@@ -32,12 +36,24 @@ class TransactionTile extends StatelessWidget {
 
     return ListTile(
       onTap: onTap,
-      leading: CircleAvatar(
-        backgroundColor: color.withAlpha(38),
+      contentPadding: EdgeInsets.symmetric(
+        horizontal: k.spacing.lg,
+        vertical: k.spacing.xs,
+      ),
+      leading: Container(
+        width: 42,
+        height: 42,
+        decoration: BoxDecoration(
+          color: color.withAlpha(k.isDark ? 36 : 26),
+          borderRadius: k.radius.mdBorder,
+        ),
         child: Icon(
           hasReceipt
-              ? Icons.receipt_long
-              : (isExpense ? Icons.arrow_downward : Icons.arrow_upward),
+              ? Icons.receipt_long_rounded
+              : (isExpense
+                  ? Icons.north_east_rounded
+                  : Icons.south_west_rounded),
+          size: 20,
           color: color,
         ),
       ),
@@ -45,12 +61,19 @@ class TransactionTile extends StatelessWidget {
         transaction.description,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
+        style: k.typography.labelLg.copyWith(
+          color: c.textPrimary,
+          fontWeight: FontWeight.w600,
+        ),
       ),
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(_subtitle()),
+          Text(
+            _subtitle(),
+            style: k.typography.bodySm.copyWith(color: c.textSecondary),
+          ),
           if (tagModel != null)
             Padding(
               padding: const EdgeInsets.only(top: 2),
@@ -69,8 +92,7 @@ class TransactionTile extends StatelessWidget {
                   Flexible(
                     child: Text(
                       tagModel.name,
-                      style: TextStyle(
-                        fontSize: 11,
+                      style: k.typography.caption.copyWith(
                         color: Color(tagModel.color),
                         fontWeight: FontWeight.w600,
                       ),
@@ -82,18 +104,17 @@ class TransactionTile extends StatelessWidget {
               ),
             ),
           if (hasReceipt)
-            const Padding(
-              padding: EdgeInsets.only(top: 2),
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.qr_code, size: 12, color: AppColors.primary),
-                  SizedBox(width: 4),
+                  Icon(Icons.qr_code_rounded, size: 12, color: c.brandPrimary),
+                  const SizedBox(width: 4),
                   Text(
                     'Cupom fiscal • Ver itens',
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: AppColors.primary,
+                    style: k.typography.caption.copyWith(
+                      color: c.brandPrimary,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -106,16 +127,18 @@ class TransactionTile extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.notifications_active_outlined,
-                      size: 13, color: Colors.orange),
+                  Icon(
+                    Icons.notifications_active_outlined,
+                    size: 13,
+                    color: c.warning,
+                  ),
                   const SizedBox(width: 4),
                   Flexible(
                     child: Text(
                       ReminderSchedule.summarize(
                         TransactionReminderService.instance.leadDays,
                       ),
-                      style:
-                          const TextStyle(fontSize: 11, color: Colors.orange),
+                      style: k.typography.caption.copyWith(color: c.warning),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -129,12 +152,17 @@ class TransactionTile extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            '$sign ${CurrencyFormatter.format(transaction.amount)}',
-            style: TextStyle(fontWeight: FontWeight.w600, color: color),
+            isPrivate
+                ? 'R\$ •••••'
+                : '$sign ${CurrencyFormatter.format(transaction.amount)}',
+            style: k.typography.moneyRow.copyWith(
+              fontWeight: FontWeight.w600,
+              color: color,
+            ),
           ),
           if (onDelete != null)
             IconButton(
-              icon: const Icon(Icons.delete_outline, color: Colors.grey),
+              icon: Icon(Icons.delete_outline_rounded, color: c.textTertiary),
               onPressed: onDelete,
               tooltip: 'Excluir',
             ),

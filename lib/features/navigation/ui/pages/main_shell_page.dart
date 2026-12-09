@@ -2,9 +2,11 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kuanto_app/core/database/app_database.dart' as db;
+import 'package:kuanto_app/core/design_system/design_system.dart';
 import 'package:kuanto_app/core/notifications/notification_permission_service.dart';
 import 'package:kuanto_app/core/notifications/notification_permissions_provider.dart';
 import 'package:kuanto_app/core/router/app_router.dart';
@@ -22,6 +24,7 @@ import 'package:kuanto_app/features/planning/models/planning_models.dart';
 import 'package:kuanto_app/features/planning/provider/planning_provider.dart';
 import 'package:kuanto_app/features/planning/repository/planning_repository.dart';
 import 'package:kuanto_app/features/planning/ui/pages/planning_page.dart';
+import 'package:kuanto_app/features/quick_entry/ui/widgets/quick_action_sheet.dart';
 import 'package:kuanto_app/features/recurring/services/recurring_generator_service.dart';
 import 'package:kuanto_app/features/reports/ui/pages/reports_page.dart';
 import 'package:kuanto_app/features/sharing/provider/sharing_provider.dart';
@@ -380,6 +383,14 @@ class _MainShellPageState extends ConsumerState<MainShellPage> {
   Widget build(BuildContext context) {
     final selectedIndex = ref.watch(bottomNavIndexProvider);
     final unreadAlerts = ref.watch(unreadAlertCountProvider);
+    final k = context.kuanto;
+    final c = k.colors;
+
+    void selectTab(int index) {
+      if (index == selectedIndex) return;
+      HapticFeedback.selectionClick();
+      ref.read(bottomNavIndexProvider.notifier).state = index;
+    }
 
     return PopScope(
       // On secondary tabs, back returns to the home tab before exiting.
@@ -389,74 +400,159 @@ class _MainShellPageState extends ConsumerState<MainShellPage> {
         ref.read(bottomNavIndexProvider.notifier).state = AppTab.home;
       },
       child: Scaffold(
+        extendBody: true,
         body: _LazyIndexedStack(
           index: selectedIndex,
           children: MainShellPage._pages,
         ),
-        bottomNavigationBar: SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surface,
-                borderRadius: BorderRadius.circular(28),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.12),
-                    blurRadius: 24,
-                    offset: const Offset(0, 8),
+        floatingActionButton: Semantics(
+          button: true,
+          label: 'Novo registro',
+          child: SizedBox(
+            width: 56,
+            height: 56,
+            child: FloatingActionButton(
+              heroTag: 'kuanto-shell-fab',
+              tooltip: 'Novo registro',
+              backgroundColor: c.brandPrimary,
+              foregroundColor: c.textOnBrand,
+              elevation: 4,
+              shape: const CircleBorder(),
+              onPressed: () => showQuickActionSheet(context),
+              child: const Icon(Icons.add_rounded, size: 28),
+            ),
+          ),
+        ),
+        floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
+        bottomNavigationBar: BottomAppBar(
+          height: 68,
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          color: c.surface1,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+          notchMargin: 8,
+          shape: const CircularNotchedRectangle(),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              border: Border(top: BorderSide(color: c.borderSubtle)),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              children: [
+                _ShellNavItem(
+                  icon: Icons.home_outlined,
+                  selectedIcon: Icons.home_rounded,
+                  label: 'Início',
+                  selected: selectedIndex == AppTab.home,
+                  onTap: () => selectTab(AppTab.home),
+                ),
+                _ShellNavItem(
+                  icon: Icons.credit_card_outlined,
+                  selectedIcon: Icons.credit_card_rounded,
+                  label: 'Cartões',
+                  selected: selectedIndex == AppTab.cards,
+                  onTap: () => selectTab(AppTab.cards),
+                ),
+                const SizedBox(width: 52),
+                _ShellNavItem(
+                  icon: Icons.savings_outlined,
+                  selectedIcon: Icons.savings_rounded,
+                  label: 'Planos',
+                  badgeCount: unreadAlerts,
+                  selected: selectedIndex == AppTab.planning,
+                  onTap: () => selectTab(AppTab.planning),
+                ),
+                _ShellNavItem(
+                  icon: Icons.bar_chart_outlined,
+                  selectedIcon: Icons.bar_chart_rounded,
+                  label: 'Relatórios',
+                  selected: selectedIndex == AppTab.reports,
+                  onTap: () => selectTab(AppTab.reports),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ShellNavItem extends StatelessWidget {
+  const _ShellNavItem({
+    required this.icon,
+    required this.selectedIcon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.badgeCount = 0,
+  });
+
+  final IconData icon;
+  final IconData selectedIcon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  final int badgeCount;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = context.kuanto;
+    final c = k.colors;
+    final fg = selected ? c.brandPrimary : c.textSecondary;
+
+    return Expanded(
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: label,
+        child: InkResponse(
+          onTap: onTap,
+          radius: 28,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: selected
+                          ? c.brandPrimaryContainer
+                          : Colors.transparent,
+                      borderRadius: k.radius.fullBorder,
+                    ),
+                    child: Icon(
+                      selected ? selectedIcon : icon,
+                      size: 22,
+                      color: fg,
+                    ),
                   ),
+                  if (badgeCount > 0)
+                    Positioned(
+                      right: 2,
+                      top: -2,
+                      child: KuantoBadge(count: badgeCount),
+                    ),
                 ],
               ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(28),
-                child: NavigationBar(
-                  backgroundColor: Colors.transparent,
-                  elevation: 0,
-                  height: 68,
-                  selectedIndex: selectedIndex,
-          onDestinationSelected: (index) {
-            if (index == selectedIndex) return;
-            ref.read(bottomNavIndexProvider.notifier).state = index;
-          },
-          destinations: [
-            const NavigationDestination(
-              icon: Icon(Icons.home_outlined),
-              selectedIcon: Icon(Icons.home),
-              label: 'Início',
-              tooltip: 'Início',
-            ),
-            const NavigationDestination(
-              icon: Icon(Icons.credit_card_outlined),
-              selectedIcon: Icon(Icons.credit_card),
-              label: 'Cartões',
-              tooltip: 'Cartões de crédito',
-            ),
-            NavigationDestination(
-              icon: Badge(
-                isLabelVisible: unreadAlerts > 0,
-                label: Text('$unreadAlerts'),
-                child: const Icon(Icons.savings_outlined),
-              ),
-              selectedIcon: Badge(
-                isLabelVisible: unreadAlerts > 0,
-                label: Text('$unreadAlerts'),
-                child: const Icon(Icons.savings),
-              ),
-              label: 'Planejamento',
-              tooltip: 'Planejamento financeiro',
-            ),
-            const NavigationDestination(
-              icon: Icon(Icons.bar_chart_outlined),
-              selectedIcon: Icon(Icons.bar_chart),
-              label: 'Relatórios',
-              tooltip: 'Relatórios',
-            ),
-          ],
+              const SizedBox(height: 2),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: k.typography.caption.copyWith(
+                  color: fg,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                 ),
               ),
-            ),
+            ],
           ),
         ),
       ),

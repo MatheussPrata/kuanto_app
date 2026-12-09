@@ -104,7 +104,7 @@ class ReportsPage extends ConsumerWidget {
         },
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.only(bottom: 28),
+          padding: const EdgeInsets.only(bottom: 108),
           children: [
             const _PeriodSelector(),
             if (period == ReportPeriod.month || period == ReportPeriod.quarter)

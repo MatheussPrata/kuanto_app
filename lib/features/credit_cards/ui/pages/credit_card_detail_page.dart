@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:kuanto_app/core/design_system/design_system.dart';
+import 'package:kuanto_app/core/router/app_router.dart';
 import 'package:kuanto_app/core/theme/app_theme.dart';
 import 'package:kuanto_app/core/utils/formatters.dart';
 import 'package:kuanto_app/features/credit_cards/models/credit_card_model.dart';
 import 'package:kuanto_app/features/credit_cards/provider/credit_cards_provider.dart';
 import 'package:kuanto_app/features/credit_cards/repository/credit_cards_repository.dart';
 import 'package:kuanto_app/features/credit_cards/services/credit_card_invoice_payment_service.dart';
-import 'package:kuanto_app/features/credit_cards/ui/pages/credit_card_form_page.dart';
 import 'package:kuanto_app/features/credit_cards/ui/widgets/advance_installments_bottom_sheet.dart';
 import 'package:kuanto_app/features/credit_cards/ui/widgets/credit_card_visual.dart';
 import 'package:kuanto_app/features/credit_cards/utils/credit_card_cycle_helper.dart';
@@ -39,40 +41,25 @@ class _CreditCardDetailPageState extends ConsumerState<CreditCardDetailPage> {
   }
 
   Future<void> _deleteCard() async {
-    final confirm = await showDialog<bool>(
+    final confirm = await KuantoDialog.confirm(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Excluir Cartão'),
-        content: Text(
-          'Deseja realmente excluir o cartão "${_card.name}"?\n'
+      title: 'Excluir Cartão',
+      message: 'Deseja realmente excluir o cartão "${_card.name}"?\n'
           'As transações já cadastradas não serão apagadas.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancelar'),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.expense,
-              foregroundColor: Colors.white,
-            ),
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Excluir'),
-          ),
-        ],
-      ),
+      confirmLabel: 'Excluir',
+      isDanger: true,
     );
 
-    if (confirm == true && mounted) {
+    if (confirm && mounted) {
       await ref.read(creditCardsProvider.notifier).deleteCard(_card.id);
-      if (mounted) Navigator.of(context).pop();
+      if (mounted) context.pop();
     }
   }
 
   Future<void> _editCard() async {
-    final updated = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => CreditCardFormPage(card: _card)),
+    final updated = await context.push<bool>(
+      RouteNames.creditCardForm,
+      extra: _card,
     );
     if (updated == true && mounted) {
       final repo = ref.read(creditCardsRepositoryProvider);
