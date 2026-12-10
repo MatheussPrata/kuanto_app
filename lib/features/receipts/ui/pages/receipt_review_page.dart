@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:uuid/uuid.dart';
 import 'package:kuanto_app/core/router/app_router.dart';
-import 'package:kuanto_app/core/theme/app_theme.dart';
+import 'package:kuanto_app/core/design_system/design_system.dart';
 import 'package:kuanto_app/core/utils/formatters.dart';
 import 'package:kuanto_app/features/auth/provider/auth_provider.dart';
 import 'package:kuanto_app/features/categories/models/category_models.dart';
@@ -199,10 +199,10 @@ class _ReceiptReviewPageState extends ConsumerState<ReceiptReviewPage> {
                         onTap: () => setSheetState(() => category = suggested),
                         child: Text(
                           suggested,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.bold,
-                            color: AppColors.primary,
+                            color: context.kuanto.colors.brandPrimary,
                             decoration: TextDecoration.underline,
                           ),
                         ),
@@ -306,7 +306,7 @@ class _ReceiptReviewPageState extends ConsumerState<ReceiptReviewPage> {
                   const SizedBox(height: 20),
                   ElevatedButton(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
+                      backgroundColor: context.kuanto.colors.brandPrimary,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -444,10 +444,10 @@ class _ReceiptReviewPageState extends ConsumerState<ReceiptReviewPage> {
                         onTap: () => setSheetState(() => category = suggestedCat),
                         child: Text(
                           suggestedCat,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.bold,
-                            color: AppColors.primary,
+                            color: context.kuanto.colors.brandPrimary,
                             decoration: TextDecoration.underline,
                           ),
                         ),
@@ -573,7 +573,7 @@ class _ReceiptReviewPageState extends ConsumerState<ReceiptReviewPage> {
                       const Spacer(),
                       ElevatedButton(
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.primary,
+                          backgroundColor: context.kuanto.colors.brandPrimary,
                           foregroundColor: Colors.white,
                           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -699,9 +699,9 @@ class _ReceiptReviewPageState extends ConsumerState<ReceiptReviewPage> {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text('Compra e cupom fiscal salvos com sucesso!'),
-          backgroundColor: AppColors.income,
+          backgroundColor: context.kuanto.colors.income,
         ),
       );
 
@@ -719,7 +719,7 @@ class _ReceiptReviewPageState extends ConsumerState<ReceiptReviewPage> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Erro ao salvar cupom: $e'),
-            backgroundColor: AppColors.expense,
+            backgroundColor: context.kuanto.colors.expense,
           ),
         );
       }
@@ -790,7 +790,7 @@ class _ReceiptReviewPageState extends ConsumerState<ReceiptReviewPage> {
           child: ElevatedButton(
             onPressed: _isSaving ? null : _saveReceipt,
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primary,
+              backgroundColor: context.kuanto.colors.brandPrimary,
               foregroundColor: Colors.white,
               minimumSize: const Size(double.infinity, 52),
             ),
@@ -942,7 +942,7 @@ class _ReceiptReviewPageState extends ConsumerState<ReceiptReviewPage> {
                 subtitle: const Text('Dividir em parcelas mensais',
                     style: TextStyle(fontSize: 12)),
                 value: _isInstallment,
-                activeColor: AppColors.primary,
+                activeColor: context.kuanto.colors.brandPrimary,
                 onChanged: (val) {
                   setState(() => _isInstallment = val);
                 },
@@ -1141,8 +1141,8 @@ class _ReceiptReviewPageState extends ConsumerState<ReceiptReviewPage> {
                         ),
                         Text(
                           '- ${CurrencyFormatter.format(item.discount)} desc.',
-                          style: const TextStyle(
-                            color: AppColors.income,
+                          style: TextStyle(
+                            color: context.kuanto.colors.income,
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
                           ),
@@ -1153,7 +1153,7 @@ class _ReceiptReviewPageState extends ConsumerState<ReceiptReviewPage> {
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
                           fontSize: 13.5,
-                          color: hasDiscount ? scheme.onSurface : AppColors.expense,
+                          color: hasDiscount ? scheme.onSurface : context.kuanto.colors.expense,
                         ),
                       ),
                     ],
@@ -1224,7 +1224,7 @@ class _ReceiptReviewPageState extends ConsumerState<ReceiptReviewPage> {
             _buildTotalRow(
               'Descontos',
               hasDiscount ? -discount : 0.0,
-              valueColor: hasDiscount ? AppColors.income : muted,
+              valueColor: hasDiscount ? context.kuanto.colors.income : muted,
             ),
             const Divider(height: 22),
             Row(
@@ -1240,10 +1240,10 @@ class _ReceiptReviewPageState extends ConsumerState<ReceiptReviewPage> {
                 ),
                 Text(
                   CurrencyFormatter.format(total),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
-                    color: AppColors.expense,
+                    color: context.kuanto.colors.expense,
                   ),
                 ),
               ],

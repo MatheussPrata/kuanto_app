@@ -4,8 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:kuanto_app/core/design_system/design_system.dart';
 import 'package:kuanto_app/core/router/app_router.dart';
-import 'package:kuanto_app/core/theme/app_theme.dart';
 import 'package:kuanto_app/features/insights/provider/monthly_wrapped_provider.dart';
 
 const List<String> _monthNames = [
@@ -54,7 +54,7 @@ class MonthlyWrappedBanner extends ConsumerWidget {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(20),
               gradient: LinearGradient(
-                colors: [scheme.primary, KuantoColors.mint],
+                colors: [scheme.primary, KuantoColorTokens.defaultDarkMint],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),

@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:kuanto_app/core/router/app_router.dart';
-import 'package:kuanto_app/core/theme/app_theme.dart';
+import 'package:kuanto_app/core/design_system/design_system.dart';
 import 'package:kuanto_app/features/receipts/models/receipt_models.dart';
 import 'package:kuanto_app/features/receipts/provider/receipts_provider.dart';
 import 'package:kuanto_app/features/receipts/services/nfce_pr_parser_service.dart';
@@ -278,7 +278,7 @@ class _ReceiptScannerPageState extends ConsumerState<ReceiptScannerPage> {
                       alignment: Alignment.center,
                       child: Container(
                         height: 2,
-                        color: AppColors.primary.withAlpha(180),
+                        color: context.kuanto.colors.brandPrimary.withAlpha(180),
                       ),
                     ),
                   ],
@@ -345,7 +345,7 @@ class _ReceiptScannerPageState extends ConsumerState<ReceiptScannerPage> {
               icon: const Icon(Icons.paste),
               label: const Text('Colar Link ou Chave da Nota'),
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
+                backgroundColor: context.kuanto.colors.brandPrimary,
                 foregroundColor: Colors.white,
                 padding:
                     const EdgeInsets.symmetric(horizontal: 24, vertical: 14),

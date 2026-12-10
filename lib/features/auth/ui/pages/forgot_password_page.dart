@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kuanto_app/core/theme/app_theme.dart';
+import 'package:kuanto_app/core/design_system/design_system.dart';
 import 'package:kuanto_app/core/utils/formatters.dart';
 import 'package:kuanto_app/features/auth/provider/auth_provider.dart';
 
@@ -59,7 +59,7 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
                   Icon(
                     _emailSent ? Icons.check_circle_outline : Icons.lock_reset,
                     size: 80,
-                    color: _emailSent ? AppColors.income : AppColors.primary,
+                    color: _emailSent ? context.kuanto.colors.income : context.kuanto.colors.brandPrimary,
                   ),
                   const SizedBox(height: 16),
                   
@@ -68,7 +68,7 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.headlineLarge?.copyWith(
                       fontWeight: FontWeight.bold,
-                      color: _emailSent ? AppColors.income : AppColors.primary,
+                      color: _emailSent ? context.kuanto.colors.income : context.kuanto.colors.brandPrimary,
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -106,24 +106,24 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
                         padding: const EdgeInsets.all(12),
                         margin: const EdgeInsets.only(bottom: 16),
                         decoration: BoxDecoration(
-                          color: AppColors.expense.withOpacity(0.1),
+                          color: context.kuanto.colors.expense.withOpacity(0.1),
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: AppColors.expense.withOpacity(0.3)),
+                          border: Border.all(color: context.kuanto.colors.expense.withOpacity(0.3)),
                         ),
                         child: Row(
                           children: [
-                            const Icon(Icons.error_outline, color: AppColors.expense, size: 20),
+                            Icon(Icons.error_outline, color: context.kuanto.colors.expense, size: 20),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
                                 authState.error!,
-                                style: const TextStyle(color: AppColors.expense),
+                                style: TextStyle(color: context.kuanto.colors.expense),
                               ),
                             ),
                             IconButton(
                               icon: const Icon(Icons.close, size: 18),
                               onPressed: () => ref.read(authControllerProvider.notifier).clearError(),
-                              color: AppColors.expense,
+                              color: context.kuanto.colors.expense,
                             ),
                           ],
                         ),

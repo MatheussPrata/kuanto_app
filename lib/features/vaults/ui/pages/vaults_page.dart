@@ -3,8 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import 'package:kuanto_app/core/design_system/design_system.dart';
 import 'package:kuanto_app/core/router/app_router.dart';
-import 'package:kuanto_app/core/theme/app_theme.dart';
 import 'package:kuanto_app/features/auth/provider/auth_provider.dart';
 import 'package:kuanto_app/features/sharing/provider/sharing_provider.dart';
 import 'package:kuanto_app/features/vaults/models/vault_models.dart';
@@ -53,14 +53,17 @@ class _VaultsPageState extends ConsumerState<VaultsPage> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Cofre "${result.name}" criado!'),
-            backgroundColor: AppColors.income,
+            backgroundColor: context.kuanto.colors.income,
           ),
         );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString()), backgroundColor: Colors.red),
+          SnackBar(
+            content: Text(e.toString()),
+            backgroundColor: context.kuanto.colors.expense,
+          ),
         );
       }
     } finally {
@@ -91,14 +94,17 @@ class _VaultsPageState extends ConsumerState<VaultsPage> {
                   ? 'Aporte registrado em "${vault.name}"!'
                   : 'Retirada registrada em "${vault.name}"!',
             ),
-            backgroundColor: AppColors.income,
+            backgroundColor: context.kuanto.colors.income,
           ),
         );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString()), backgroundColor: Colors.red),
+          SnackBar(
+            content: Text(e.toString()),
+            backgroundColor: context.kuanto.colors.expense,
+          ),
         );
       }
     } finally {
@@ -125,31 +131,32 @@ class _VaultsPageState extends ConsumerState<VaultsPage> {
       body: _isGuest
           ? const _GuestVaultsNotice()
           : vaultsAsync.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (err, _) => Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.cloud_off, size: 48, color: Colors.grey),
-                      const SizedBox(height: 12),
-                      Text(err.toString(), textAlign: TextAlign.center),
-                      const SizedBox(height: 12),
-                      FilledButton.tonalIcon(
-                        onPressed: () => ref.invalidate(vaultsListProvider),
-                        icon: const Icon(Icons.refresh),
-                        label: const Text('Tentar novamente'),
-                      ),
-                    ],
-                  ),
+              loading: () => Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  children: const [
+                    KuantoSkeleton.card(height: 88),
+                    SizedBox(height: 12),
+                    KuantoSkeleton.card(height: 150),
+                    SizedBox(height: 12),
+                    KuantoSkeleton.card(height: 150),
+                  ],
                 ),
+              ),
+              error: (err, _) => KuantoEmptyState(
+                icon: Icons.cloud_off_rounded,
+                title: 'Não foi possível carregar os cofres',
+                subtitle: err.toString(),
+                actionLabel: 'Tentar novamente',
+                onAction: () => ref.invalidate(vaultsListProvider),
               ),
               data: (vaults) {
                 final totalAll = vaults.fold<double>(
                   0.0,
                   (sum, v) => sum + v.totalSaved,
                 );
+                final k = context.kuanto;
+                final c = k.colors;
                 return RefreshIndicator(
                   onRefresh: () async {
                     ref.invalidate(vaultsListProvider);
@@ -158,37 +165,17 @@ class _VaultsPageState extends ConsumerState<VaultsPage> {
                   child: vaults.isEmpty
                       ? ListView(
                           physics: const AlwaysScrollableScrollPhysics(),
-                          padding: const EdgeInsets.all(24),
                           children: [
-                            const SizedBox(height: 48),
-                            Icon(
-                              Icons.savings_outlined,
-                              size: 72,
-                              color: AppColors.primary.withOpacity(0.7),
-                            ),
-                            const SizedBox(height: 16),
-                            Text(
-                              'Nenhum cofre ainda',
-                              textAlign: TextAlign.center,
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .titleLarge
-                                  ?.copyWith(fontWeight: FontWeight.bold),
-                            ),
-                            const SizedBox(height: 8),
-                            const Text(
-                              'Crie um cofre compartilhado com seu parceiro(a) '
-                              'para guardar dinheiro juntos, acompanhar quantos % '
-                              'cada um guardou e ver em quanto tempo atingem a meta.',
-                              textAlign: TextAlign.center,
-                            ),
-                            const SizedBox(height: 20),
-                            Center(
-                              child: FilledButton.icon(
-                                onPressed: _busy ? null : _createVault,
-                                icon: const Icon(Icons.add),
-                                label: const Text('Criar primeiro cofre'),
-                              ),
+                            KuantoEmptyState(
+                              icon: Icons.savings_outlined,
+                              accentColor: c.coupleAccent,
+                              title: 'Nenhum cofre ainda',
+                              subtitle:
+                                  'Crie um cofre compartilhado com seu parceiro(a) '
+                                  'para guardar dinheiro juntos, acompanhar quantos % '
+                                  'cada um guardou e ver em quanto tempo atingem a meta.',
+                              actionLabel: 'Criar primeiro cofre',
+                              onAction: _busy ? null : _createVault,
                             ),
                           ],
                         )
@@ -196,55 +183,62 @@ class _VaultsPageState extends ConsumerState<VaultsPage> {
                           physics: const AlwaysScrollableScrollPhysics(),
                           padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
                           children: [
-                            Card(
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .primaryContainer
-                                  .withOpacity(0.5),
-                              child: Padding(
-                                padding: const EdgeInsets.all(16),
-                                child: Row(
-                                  children: [
-                                    CircleAvatar(
-                                      radius: 24,
-                                      backgroundColor: AppColors.primary,
-                                      child: const Icon(
-                                        Icons.savings,
-                                        color: Colors.white,
-                                      ),
+                            KuantoCard(
+                              variant: KuantoCardVariant.couple,
+                              padding: EdgeInsets.all(k.spacing.lg),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    width: 48,
+                                    height: 48,
+                                    decoration: BoxDecoration(
+                                      color: c.coupleContainer,
+                                      borderRadius: k.radius.mdBorder,
                                     ),
-                                    const SizedBox(width: 14),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            'Total guardado nos cofres',
-                                            style: Theme.of(context)
-                                                .textTheme
-                                                .bodySmall,
-                                          ),
-                                          const SizedBox(height: 2),
-                                          Text(
-                                            _currency.format(totalAll),
-                                            style: Theme.of(context)
-                                                .textTheme
-                                                .headlineSmall
-                                                ?.copyWith(
-                                                  fontWeight: FontWeight.bold,
-                                                ),
-                                          ),
-                                        ],
-                                      ),
+                                    child: Icon(
+                                      Icons.savings_rounded,
+                                      color: c.coupleAccent,
+                                      size: 24,
                                     ),
-                                    Text(
+                                  ),
+                                  SizedBox(width: k.spacing.md),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          'Total guardado nos cofres',
+                                          style: k.typography.bodySm
+                                              .copyWith(color: c.textSecondary),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        KuantoMoneyText(
+                                          amount: totalAll,
+                                          size: KuantoMoneySize.card,
+                                          tone: KuantoMoneyTone.neutral,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 4,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: c.coupleContainer,
+                                      borderRadius: k.radius.fullBorder,
+                                    ),
+                                    child: Text(
                                       '${vaults.length} ${vaults.length == 1 ? 'cofre' : 'cofres'}',
-                                      style:
-                                          Theme.of(context).textTheme.bodySmall,
+                                      style: k.typography.caption.copyWith(
+                                        color: c.coupleAccent,
+                                        fontWeight: FontWeight.w600,
+                                      ),
                                     ),
-                                  ],
-                                ),
+                                  ),
+                                ],
                               ),
                             ),
                             const SizedBox(height: 12),

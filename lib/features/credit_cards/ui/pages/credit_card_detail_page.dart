@@ -307,14 +307,14 @@ class _CreditCardDetailPageState extends ConsumerState<CreditCardDetailPage> {
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Icon(Icons.block, size: 16, color: AppColors.expense),
+                          Icon(Icons.block, size: 16, color: context.kuanto.colors.expense),
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text(
                               'A fatura não pode ser menor que o total já lançado (${CurrencyFormatter.format(spent)}).',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12,
-                                color: AppColors.expense,
+                                color: context.kuanto.colors.expense,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
@@ -352,7 +352,7 @@ class _CreditCardDetailPageState extends ConsumerState<CreditCardDetailPage> {
             actions: [
               if (current > 0)
                 TextButton(
-                  style: TextButton.styleFrom(foregroundColor: AppColors.expense),
+                  style: TextButton.styleFrom(foregroundColor: context.kuanto.colors.expense),
                   onPressed: () {
                     controller.text = '';
                     Navigator.of(ctx).pop(true);
@@ -574,8 +574,8 @@ class _CreditCardDetailPageState extends ConsumerState<CreditCardDetailPage> {
                             Icons.receipt_long,
                             size: 22,
                             color: difference > 0
-                                ? AppColors.warning
-                                : AppColors.primary,
+                                ? context.kuanto.colors.warning
+                                : context.kuanto.colors.brandPrimary,
                           ),
                           const SizedBox(width: 8),
                           const Text(
@@ -601,10 +601,10 @@ class _CreditCardDetailPageState extends ConsumerState<CreditCardDetailPage> {
                   if (invoiceTotal > 0 || spent > 0) ...[
                     Text(
                       CurrencyFormatter.format(effectiveInvoice),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.bold,
-                        color: AppColors.expense,
+                        color: context.kuanto.colors.expense,
                       ),
                     ),
                     const SizedBox(height: 6),
@@ -668,8 +668,8 @@ class _CreditCardDetailPageState extends ConsumerState<CreditCardDetailPage> {
                         ),
                         child: Row(
                           children: [
-                            const Icon(Icons.help_outline,
-                                size: 18, color: AppColors.warning),
+                            Icon(Icons.help_outline,
+                                size: 18, color: context.kuanto.colors.warning),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
@@ -791,8 +791,8 @@ class _CreditCardDetailPageState extends ConsumerState<CreditCardDetailPage> {
               child: ListTile(
                 leading: CircleAvatar(
                   backgroundColor: Colors.amber.shade100,
-                  child: const Icon(Icons.help_outline,
-                      color: AppColors.warning),
+                  child: Icon(Icons.help_outline,
+                      color: context.kuanto.colors.warning),
                 ),
                 title: const Text(
                   'Gastos não informados (Diferença)',
@@ -804,10 +804,10 @@ class _CreditCardDetailPageState extends ConsumerState<CreditCardDetailPage> {
                 ),
                 trailing: Text(
                   CurrencyFormatter.format(difference),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 15,
-                    color: AppColors.warning,
+                    color: context.kuanto.colors.warning,
                   ),
                 ),
               ),
@@ -847,9 +847,9 @@ class _CreditCardDetailPageState extends ConsumerState<CreditCardDetailPage> {
                       margin: const EdgeInsets.symmetric(vertical: 4),
                       child: ListTile(
                         leading: CircleAvatar(
-                          backgroundColor: AppColors.expense.withOpacity(0.12),
-                          child: const Icon(Icons.credit_card,
-                              color: AppColors.expense),
+                          backgroundColor: context.kuanto.colors.expense.withOpacity(0.12),
+                          child: Icon(Icons.credit_card,
+                              color: context.kuanto.colors.expense),
                         ),
                         title: Row(
                           children: [
@@ -870,16 +870,16 @@ class _CreditCardDetailPageState extends ConsumerState<CreditCardDetailPage> {
                                   vertical: 2,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: AppColors.income.withAlpha(30),
+                                  color: context.kuanto.colors.income.withAlpha(30),
                                   borderRadius: BorderRadius.circular(4),
                                 ),
-                                child: const Row(
+                                child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     Icon(
                                       Icons.receipt_long,
                                       size: 10,
-                                      color: AppColors.income,
+                                      color: context.kuanto.colors.income,
                                     ),
                                     SizedBox(width: 3),
                                     Text(
@@ -887,7 +887,7 @@ class _CreditCardDetailPageState extends ConsumerState<CreditCardDetailPage> {
                                       style: TextStyle(
                                         fontSize: 9,
                                         fontWeight: FontWeight.bold,
-                                        color: AppColors.income,
+                                        color: context.kuanto.colors.income,
                                       ),
                                     ),
                                   ],
@@ -906,10 +906,10 @@ class _CreditCardDetailPageState extends ConsumerState<CreditCardDetailPage> {
                           children: [
                             Text(
                               CurrencyFormatter.format(tx.amount),
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontWeight: FontWeight.bold,
                                 fontSize: 15,
-                                color: AppColors.expense,
+                                color: context.kuanto.colors.expense,
                               ),
                             ),
                             if (tx.isInstallment &&
@@ -919,7 +919,7 @@ class _CreditCardDetailPageState extends ConsumerState<CreditCardDetailPage> {
                               IconButton(
                                 icon: const Icon(Icons.fast_forward, size: 20),
                                 tooltip: 'Adiantar parcelas',
-                                color: AppColors.primary,
+                                color: context.kuanto.colors.brandPrimary,
                                 onPressed: () => showAdvanceInstallmentsBottomSheet(
                                   context: context,
                                   card: _card,

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:kuanto_app/core/theme/app_theme.dart';
+import 'package:kuanto_app/core/design_system/design_system.dart';
 import 'package:kuanto_app/core/utils/formatters.dart';
 import 'package:kuanto_app/features/credit_cards/provider/credit_cards_provider.dart';
 import 'package:kuanto_app/features/recurring/provider/recurring_provider.dart';
@@ -87,7 +87,7 @@ class UpcomingBills extends ConsumerWidget {
               itemBuilder: (context, i) {
                 final bill = items[i];
                 final color =
-                    bill.isExpense ? AppColors.expense : AppColors.income;
+                    bill.isExpense ? context.kuanto.colors.expense : context.kuanto.colors.income;
                 return Container(
                   width: 168,
                   padding: const EdgeInsets.all(12),

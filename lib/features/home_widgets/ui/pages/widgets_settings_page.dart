@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:kuanto_app/core/design_system/design_system.dart';
 import 'package:kuanto_app/core/theme/app_theme.dart';
 import 'package:kuanto_app/features/home_widgets/models/home_widget_models.dart';
 import 'package:kuanto_app/features/home_widgets/services/home_widget_service.dart';
@@ -431,9 +432,9 @@ class _WidgetPreviewBox extends StatelessWidget {
       child: switch (kind) {
         HomeWidgetKind.quickAdd => Row(
             children: [
-              _previewPill(Icons.remove, 'Gasto', AppColors.expense),
+              _previewPill(Icons.remove, 'Gasto', context.kuanto.colors.expense),
               const SizedBox(width: 6),
-              _previewPill(Icons.add, 'Entrada', AppColors.income),
+              _previewPill(Icons.add, 'Entrada', context.kuanto.colors.income),
               const SizedBox(width: 6),
               _previewPill(Icons.qr_code_scanner, 'Cupom', scheme.primary),
             ],
@@ -454,19 +455,19 @@ class _WidgetPreviewBox extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _legendLine(
-                      AppColors.categoryColors[0],
+                      context.kuanto.colors.categoryColors[0],
                       'Alimentação',
                       hideValues ? '42%' : r'R$ 920',
                     ),
                     const SizedBox(height: 6),
                     _legendLine(
-                      AppColors.categoryColors[1],
+                      context.kuanto.colors.categoryColors[1],
                       'Transporte',
                       hideValues ? '24%' : r'R$ 540',
                     ),
                     const SizedBox(height: 6),
                     _legendLine(
-                      AppColors.categoryColors[2],
+                      context.kuanto.colors.categoryColors[2],
                       'Compras',
                       hideValues ? '18%' : r'R$ 390',
                     ),
@@ -494,10 +495,10 @@ class _WidgetPreviewBox extends StatelessWidget {
               const SizedBox(height: 4),
               Text(
                 _money(r'R$ 2.450,00'),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
-                  color: AppColors.income,
+                  color: context.kuanto.colors.income,
                 ),
               ),
               const SizedBox(height: 6),
@@ -506,8 +507,8 @@ class _WidgetPreviewBox extends StatelessWidget {
                 child: LinearProgressIndicator(
                   value: 0.68,
                   minHeight: 5,
-                  color: AppColors.income,
-                  backgroundColor: AppColors.income.withOpacity(0.18),
+                  color: context.kuanto.colors.income,
+                  backgroundColor: context.kuanto.colors.income.withOpacity(0.18),
                 ),
               ),
             ],
@@ -515,14 +516,14 @@ class _WidgetPreviewBox extends StatelessWidget {
         HomeWidgetKind.upcomingBills => Column(
             children: [
               _billPreviewRow(
-                AppColors.expense,
+                context.kuanto.colors.expense,
                 'Fatura Cartão',
                 'Hoje',
                 _money(r'R$ 850,00'),
               ),
               const SizedBox(height: 6),
               _billPreviewRow(
-                AppColors.warning,
+                context.kuanto.colors.warning,
                 'Internet Fibra',
                 'Em 2d',
                 _money(r'R$ 120,00'),

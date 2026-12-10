@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kuanto_app/core/router/app_router.dart';
+import 'package:kuanto_app/core/sync/sync_provider.dart';
 import 'package:kuanto_app/core/widgets/empty_state.dart';
 import 'package:kuanto_app/features/capture_notifications/provider/captured_transactions_provider.dart';
 import 'package:kuanto_app/features/categories/models/category_models.dart'
@@ -360,22 +361,7 @@ class _TransactionsPageState extends ConsumerState<TransactionsPage> {
       await ref
           .read(transactionsRepositoryProvider)
           .deleteTransaction(transaction.id);
-      ref.invalidate(transactionsListProvider);
-      ref.invalidate(monthTransactionsProvider);
-      ref.invalidate(monthlyStatsProvider);
-      ref.invalidate(recentMonthlyStatsProvider);
-      ref.invalidate(dashboardInsightsProvider);
-
-      // Deleting changes the real spending, so refresh planning and re-check
-      // thresholds without blocking the list update.
-      ref
-        ..invalidate(monthPlanningProvider)
-        ..invalidate(planningProgressProvider)
-        ..invalidate(planningAlertsProvider)
-        ..invalidate(unreadAlertsProvider)
-        ..invalidate(monthlyIncomeProvider)
-        ..invalidate(incomeAttributionProvider)
-        ..invalidate(monthSpentTotalProvider);
+      invalidateTransactionMutation(ref);
       for (final scope in BudgetScope.values) {
         ref.read(planningRepositoryProvider).checkAndCreateAlertsInBackground(
               month: transaction.date,

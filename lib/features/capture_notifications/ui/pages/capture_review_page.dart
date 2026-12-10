@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kuanto_app/core/router/app_router.dart';
-import 'package:kuanto_app/core/theme/app_theme.dart';
+import 'package:kuanto_app/core/design_system/design_system.dart';
 import 'package:kuanto_app/core/utils/formatters.dart';
 import 'package:kuanto_app/features/auth/provider/auth_provider.dart';
 import 'package:kuanto_app/features/capture_notifications/models/captured_transaction_model.dart';
@@ -137,7 +137,7 @@ class CaptureReviewPage extends ConsumerWidget {
           children: [
             Row(
               children: [
-                Icon(Icons.share_outlined, color: AppColors.primary),
+                Icon(Icons.share_outlined, color: context.kuanto.colors.brandPrimary),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
@@ -244,7 +244,7 @@ class _CaptureCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = capture.isExpense ? AppColors.expense : AppColors.income;
+    final color = capture.isExpense ? context.kuanto.colors.expense : context.kuanto.colors.income;
     final paymentLabel = capture.paymentMethod?.isNotEmpty == true
         ? capture.paymentMethod!
         : 'Método não identificado';
@@ -263,15 +263,15 @@ class _CaptureCard extends StatelessWidget {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(
-                    color: AppColors.primary.withOpacity(0.1),
+                    color: context.kuanto.colors.brandPrimary.withOpacity(0.1),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
                     capture.bankName,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
-                      color: AppColors.primary,
+                      color: context.kuanto.colors.brandPrimary,
                     ),
                   ),
                 ),

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'package:kuanto_app/core/theme/app_theme.dart';
+import 'package:kuanto_app/core/design_system/design_system.dart';
 
 /// Month names used by the planning screens (pt-BR).
 const List<String> planningMonthNames = [
@@ -24,8 +24,8 @@ String planningMonthLabel(DateTime month) =>
 
 /// Color used for budget progress according to how much was consumed.
 Color planningStatusColor(double percent) {
-  if (percent >= 100) return AppColors.expense;
+  if (percent >= 100) return KuantoColorTokens.light().expense;
   if (percent >= 90) return const Color(0xFFFB8C00);
-  if (percent >= 80) return AppColors.warning;
-  return AppColors.secondary;
+  if (percent >= 80) return KuantoColorTokens.light().warning;
+  return KuantoColorTokens.light().income;
 }

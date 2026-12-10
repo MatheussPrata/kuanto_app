@@ -292,12 +292,12 @@ class _BudgetOverviewCard extends ConsumerWidget {
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
                       color: isDark
-                          ? AppColors.primary.withOpacity(0.08)
-                          : AppColors.primary.withOpacity(0.05),
+                          ? context.kuanto.colors.brandPrimary.withOpacity(0.08)
+                          : context.kuanto.colors.brandPrimary.withOpacity(0.05),
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(
                         color:
-                            AppColors.primary.withOpacity(isDark ? 0.22 : 0.15),
+                            context.kuanto.colors.brandPrimary.withOpacity(isDark ? 0.22 : 0.15),
                       ),
                     ),
                     child: Column(
@@ -305,10 +305,10 @@ class _BudgetOverviewCard extends ConsumerWidget {
                       children: [
                         Row(
                           children: [
-                            const Icon(
+                            Icon(
                               Icons.track_changes,
                               size: 14,
-                              color: AppColors.primary,
+                              color: context.kuanto.colors.brandPrimary,
                             ),
                             const SizedBox(width: 5),
                             Text(
@@ -330,10 +330,10 @@ class _BudgetOverviewCard extends ConsumerWidget {
                           alignment: Alignment.centerLeft,
                           child: Text(
                             CurrencyFormatter.format(budget),
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.bold,
-                              color: AppColors.primary,
+                              color: context.kuanto.colors.brandPrimary,
                             ),
                           ),
                         ),
@@ -477,13 +477,13 @@ class _BudgetOverviewCard extends ConsumerWidget {
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               decoration: BoxDecoration(
                 color:
-                    (remaining >= 0 ? AppColors.secondary : AppColors.expense)
+                    (remaining >= 0 ? context.kuanto.colors.income : context.kuanto.colors.expense)
                         .withOpacity(isDark ? 0.14 : 0.08),
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(
                   color: (remaining >= 0
-                          ? AppColors.secondary
-                          : AppColors.expense)
+                          ? context.kuanto.colors.income
+                          : context.kuanto.colors.expense)
                       .withOpacity(isDark ? 0.25 : 0.18),
                 ),
               ),
@@ -498,8 +498,8 @@ class _BudgetOverviewCard extends ConsumerWidget {
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
                       color: remaining >= 0
-                          ? AppColors.secondary
-                          : AppColors.expense,
+                          ? context.kuanto.colors.income
+                          : context.kuanto.colors.expense,
                     ),
                   ),
                   Text(
@@ -508,8 +508,8 @@ class _BudgetOverviewCard extends ConsumerWidget {
                       fontSize: 15,
                       fontWeight: FontWeight.bold,
                       color: remaining >= 0
-                          ? AppColors.secondary
-                          : AppColors.expense,
+                          ? context.kuanto.colors.income
+                          : context.kuanto.colors.expense,
                     ),
                   ),
                 ],
@@ -912,8 +912,8 @@ class _CategoryProgressTile extends StatelessWidget {
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
                           color: remaining >= 0
-                              ? AppColors.secondary
-                              : AppColors.expense,
+                              ? context.kuanto.colors.income
+                              : context.kuanto.colors.expense,
                         ),
                       ),
                     ],
@@ -959,19 +959,19 @@ class _UnbudgetedExpensesSection extends ConsumerWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Padding(
+            Padding(
               padding: EdgeInsets.fromLTRB(20, 18, 16, 4),
               child: Row(
                 children: [
                   Icon(Icons.warning_amber_rounded,
-                      size: 18, color: AppColors.warning),
+                      size: 18, color: context.kuanto.colors.warning),
                   SizedBox(width: 6),
                   Text(
                     'Gastos fora do planejamento',
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.bold,
-                      color: AppColors.warning,
+                      color: context.kuanto.colors.warning,
                     ),
                   ),
                 ],
@@ -1198,7 +1198,7 @@ class _IncomeModeChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: (isManual ? AppColors.primary : AppColors.secondary)
+        color: (isManual ? context.kuanto.colors.brandPrimary : context.kuanto.colors.income)
             .withOpacity(0.12),
         borderRadius: BorderRadius.circular(20),
       ),
@@ -1207,7 +1207,7 @@ class _IncomeModeChip extends StatelessWidget {
         style: TextStyle(
           fontSize: 11,
           fontWeight: FontWeight.w600,
-          color: isManual ? AppColors.primary : AppColors.secondary,
+          color: isManual ? context.kuanto.colors.brandPrimary : context.kuanto.colors.income,
         ),
       ),
     );

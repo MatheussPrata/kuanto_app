@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kuanto_app/core/database/app_database.dart' as db;
 import 'package:kuanto_app/core/notifications/notification_permission_service.dart';
 import 'package:kuanto_app/core/notifications/notification_permissions_provider.dart';
-import 'package:kuanto_app/core/theme/app_theme.dart';
+import 'package:kuanto_app/core/design_system/design_system.dart';
 import 'package:kuanto_app/features/planning/services/notification_service.dart';
 import 'package:kuanto_app/features/transactions/services/transaction_reminder_service.dart';
 import 'package:kuanto_app/features/transactions/utils/reminder_schedule.dart';
@@ -126,7 +126,7 @@ class _NotificationSettingsPageState
                 ? 'Notificação de teste enviada! Verifique a barra do aparelho.'
                 : 'Não foi possível enviar a notificação neste aparelho.',
           ),
-          backgroundColor: sent ? AppColors.income : AppColors.expense,
+          backgroundColor: sent ? context.kuanto.colors.income : context.kuanto.colors.expense,
         ),
       );
     } finally {
@@ -147,9 +147,9 @@ class _NotificationSettingsPageState
           const SizedBox(height: 12),
           Card(
             child: ListTile(
-              leading: const Icon(
+              leading: Icon(
                 Icons.notifications_active,
-                color: AppColors.primary,
+                color: context.kuanto.colors.brandPrimary,
               ),
               title: const Text('Testar notificações'),
               subtitle: const Text(
@@ -210,11 +210,11 @@ class _NotificationSettingsPageState
             ),
           ),
           const SizedBox(height: 16),
-          const Card(
+          Card(
             child: ListTile(
               leading: Icon(
                 Icons.schedule_outlined,
-                color: AppColors.primary,
+                color: context.kuanto.colors.brandPrimary,
               ),
               title: Text('Horário dos avisos'),
               subtitle: Text(

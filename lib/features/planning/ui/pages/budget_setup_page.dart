@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:kuanto_app/core/theme/app_theme.dart';
+import 'package:kuanto_app/core/design_system/design_system.dart';
 import 'package:kuanto_app/core/utils/formatters.dart';
 import 'package:kuanto_app/features/categories/models/category_models.dart';
 import 'package:kuanto_app/features/categories/repository/categories_repository.dart';
@@ -439,13 +439,13 @@ class _ActualIncomePreview extends ConsumerWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: AppColors.secondary.withOpacity(0.08),
+        color: context.kuanto.colors.income.withOpacity(0.08),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppColors.secondary.withOpacity(0.2)),
+        border: Border.all(color: context.kuanto.colors.income.withOpacity(0.2)),
       ),
       child: Row(
         children: [
-          const Icon(Icons.info_outline, size: 20, color: AppColors.secondary),
+          Icon(Icons.info_outline, size: 20, color: context.kuanto.colors.income),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -460,10 +460,10 @@ class _ActualIncomePreview extends ConsumerWidget {
                   incomeAsync.isLoading
                       ? '...'
                       : CurrencyFormatter.format(incomeAsync.valueOrNull ?? 0),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.secondary,
+                    color: context.kuanto.colors.income,
                   ),
                 ),
               ],
@@ -515,7 +515,7 @@ class _DistributionSummary extends StatelessWidget {
                 backgroundColor: isDark
                     ? Colors.white.withOpacity(0.08)
                     : Colors.grey.shade300,
-                color: AppColors.primary,
+                color: context.kuanto.colors.brandPrimary,
               ),
             ),
             const SizedBox(height: 10),
@@ -672,7 +672,7 @@ class _CategorySliderTile extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 11,
                       color: spentAmount > amount && amount > 0
-                          ? AppColors.expense
+                          ? context.kuanto.colors.expense
                           : Colors.grey.shade600,
                       fontWeight: spentAmount > amount && amount > 0
                           ? FontWeight.w600
@@ -687,8 +687,8 @@ class _CategorySliderTile extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 11,
                         color: spentAmount <= amount
-                            ? AppColors.secondary
-                            : AppColors.expense,
+                            ? context.kuanto.colors.income
+                            : context.kuanto.colors.expense,
                         fontWeight: FontWeight.w600,
                       ),
                     ),

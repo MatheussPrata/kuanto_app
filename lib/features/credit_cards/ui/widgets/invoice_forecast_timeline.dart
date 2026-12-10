@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:kuanto_app/core/theme/app_theme.dart';
+import 'package:kuanto_app/core/design_system/design_system.dart';
 import 'package:kuanto_app/core/utils/formatters.dart';
 import 'package:kuanto_app/features/credit_cards/models/credit_card_model.dart';
 import 'package:kuanto_app/features/credit_cards/provider/credit_cards_provider.dart';
@@ -56,10 +56,10 @@ class InvoiceForecastTimeline extends ConsumerWidget {
                 ),
                 Text(
                   CurrencyFormatter.format(totalCommitted),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.bold,
-                    color: AppColors.expense,
+                    color: context.kuanto.colors.expense,
                   ),
                 ),
               ],
@@ -149,11 +149,11 @@ class _ForecastCard extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: isCurrentMonth
-            ? AppColors.primary.withOpacity(0.08)
+            ? context.kuanto.colors.brandPrimary.withOpacity(0.08)
             : Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: isCurrentMonth ? AppColors.primary : Colors.grey.shade300,
+          color: isCurrentMonth ? context.kuanto.colors.brandPrimary : Colors.grey.shade300,
           width: isCurrentMonth ? 1.5 : 1.0,
         ),
       ),
@@ -169,11 +169,11 @@ class _ForecastCard extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.bold,
-                  color: isCurrentMonth ? AppColors.primary : Colors.black87,
+                  color: isCurrentMonth ? context.kuanto.colors.brandPrimary : Colors.black87,
                 ),
               ),
               if (item.isPaid)
-                const Icon(Icons.check_circle, size: 14, color: AppColors.income),
+                Icon(Icons.check_circle, size: 14, color: context.kuanto.colors.income),
             ],
           ),
           Text(
@@ -181,7 +181,7 @@ class _ForecastCard extends StatelessWidget {
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.bold,
-              color: total > 0 ? AppColors.expense : Colors.grey,
+              color: total > 0 ? context.kuanto.colors.expense : Colors.grey,
             ),
           ),
           if (hasBreakdown) ...[
@@ -192,7 +192,7 @@ class _ForecastCard extends StatelessWidget {
                 children: [
                   Flexible(
                     flex: (committedRatio * 1000).round(),
-                    child: Container(height: 8, color: AppColors.expense),
+                    child: Container(height: 8, color: context.kuanto.colors.expense),
                   ),
                   Flexible(
                     flex: ((1 - committedRatio) * 1000).round(),
@@ -206,7 +206,7 @@ class _ForecastCard extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 _MiniLegend(
-                  color: AppColors.expense,
+                  color: context.kuanto.colors.expense,
                   label: CurrencyFormatter.format(committed),
                 ),
                 _MiniLegend(

@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kuanto_app/core/router/app_router.dart';
-import 'package:kuanto_app/core/theme/app_theme.dart';
+import 'package:kuanto_app/core/design_system/design_system.dart';
 import 'package:kuanto_app/core/utils/formatters.dart';
 import 'package:kuanto_app/core/widgets/empty_state.dart';
 import 'package:kuanto_app/features/credit_cards/provider/credit_cards_provider.dart';
@@ -395,17 +395,16 @@ class _PeriodSelector extends ConsumerWidget {
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-      child: SegmentedButton<ReportPeriod>(
-        showSelectedIcon: false,
-        segments: const [
-          ButtonSegment(value: ReportPeriod.month, label: Text('Mês')),
-          ButtonSegment(value: ReportPeriod.quarter, label: Text('3 meses')),
-          ButtonSegment(value: ReportPeriod.year, label: Text('Ano')),
-          ButtonSegment(value: ReportPeriod.all, label: Text('Tudo')),
-        ],
-        selected: {period},
-        onSelectionChanged: (selection) {
-          ref.read(reportPeriodProvider.notifier).state = selection.first;
+      child: KuantoSegmentedControl<ReportPeriod>(
+        options: const {
+          ReportPeriod.month: 'Mês',
+          ReportPeriod.quarter: '3 meses',
+          ReportPeriod.year: 'Ano',
+          ReportPeriod.all: 'Tudo',
+        },
+        selected: period,
+        onChanged: (next) {
+          ref.read(reportPeriodProvider.notifier).state = next;
         },
       ),
     );
@@ -707,7 +706,7 @@ class _SummaryCard extends StatelessWidget {
                         child: _SummaryItem(
                           label: 'Entradas',
                           value: income,
-                          color: AppColors.income,
+                          color: context.kuanto.colors.income,
                           icon: Icons.arrow_upward,
                         ),
                       ),
@@ -720,7 +719,7 @@ class _SummaryCard extends StatelessWidget {
                         child: _SummaryItem(
                           label: 'Saídas',
                           value: expense,
-                          color: AppColors.expense,
+                          color: context.kuanto.colors.expense,
                           icon: Icons.arrow_downward,
                           deltaPercent: previousExpense != null &&
                                   previousExpense > 0
@@ -746,8 +745,8 @@ class _SummaryCard extends StatelessWidget {
                           fontSize: 20,
                           fontWeight: FontWeight.bold,
                           color: balance >= 0
-                              ? AppColors.income
-                              : AppColors.expense,
+                              ? context.kuanto.colors.income
+                              : context.kuanto.colors.expense,
                         ),
                       ),
                     ],
@@ -774,10 +773,10 @@ class _SummaryCard extends StatelessWidget {
                         ),
                         Text(
                           CurrencyFormatter.format(projectedExpense),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
-                            color: AppColors.expense,
+                            color: context.kuanto.colors.expense,
                           ),
                         ),
                       ],
@@ -804,7 +803,7 @@ class _SavingsRateRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isPositive = balance >= 0;
-    final color = isPositive ? AppColors.income : AppColors.expense;
+    final color = isPositive ? context.kuanto.colors.income : context.kuanto.colors.expense;
     final pct = isPositive
         ? (balance / income * 100).toStringAsFixed(0)
         : ((expense - income) / income * 100).toStringAsFixed(0);
@@ -855,7 +854,7 @@ class _SummaryItem extends StatelessWidget {
     final delta = deltaPercent;
     final deltaColor = delta == null
         ? Colors.grey
-        : (delta > 0 ? AppColors.expense : AppColors.income);
+        : (delta > 0 ? context.kuanto.colors.expense : context.kuanto.colors.income);
 
     return Column(
       children: [
@@ -1152,8 +1151,8 @@ class _BalanceLineChart extends StatelessWidget {
                             FlDotCirclePainter(
                           radius: 3,
                           color: spot.y >= 0
-                              ? AppColors.income
-                              : AppColors.expense,
+                              ? context.kuanto.colors.income
+                              : context.kuanto.colors.expense,
                           strokeWidth: 1.5,
                           strokeColor: scheme.surface,
                         ),
@@ -1678,12 +1677,12 @@ class _MonthlyChart extends StatelessWidget {
 
     return Column(
       children: [
-        const Row(
+        Row(
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
-            _ChartLegendDot(color: AppColors.income, label: 'Entradas'),
+            _ChartLegendDot(color: context.kuanto.colors.income, label: 'Entradas'),
             SizedBox(width: 16),
-            _ChartLegendDot(color: AppColors.expense, label: 'Saídas'),
+            _ChartLegendDot(color: context.kuanto.colors.expense, label: 'Saídas'),
           ],
         ),
         if (legendCategories.isNotEmpty) ...[
@@ -1822,7 +1821,7 @@ class _MonthlyChart extends StatelessWidget {
                     barRods: [
                       BarChartRodData(
                         toY: visible[index].income,
-                        color: AppColors.income,
+                        color: context.kuanto.colors.income,
                         width: rodWidth,
                         borderRadius: BorderRadius.circular(4),
                       ),
@@ -1864,7 +1863,7 @@ class _MonthlyChart extends StatelessWidget {
     if (stack.isEmpty) {
       return BarChartRodData(
         toY: stat.expense,
-        color: AppColors.expense,
+        color: KuantoColorTokens.light().expense,
         width: width,
         borderRadius: BorderRadius.circular(4),
       );
@@ -1872,7 +1871,7 @@ class _MonthlyChart extends StatelessWidget {
 
     return BarChartRodData(
       toY: stat.expense,
-      color: AppColors.expense,
+      color: KuantoColorTokens.light().expense,
       rodStackItems: stack,
       width: width,
       borderRadius: BorderRadius.circular(4),
@@ -2116,7 +2115,7 @@ class _CardsChart extends ConsumerWidget {
                             ? used / totalCardsSpent
                             : 0.0);
                     final barColor = hasLimit && ratio >= 1.0
-                        ? AppColors.expense
+                        ? KuantoColorTokens.light().expense
                         : (hasLimit && ratio >= 0.8
                             ? const Color(0xFFFFA000)
                             : c.card.cardColor);
@@ -2153,15 +2152,15 @@ class _CardsChart extends ConsumerWidget {
                                     vertical: 2,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: AppColors.income.withOpacity(0.14),
+                                    color: KuantoColorTokens.light().income.withOpacity(0.14),
                                     borderRadius: BorderRadius.circular(6),
                                   ),
-                                  child: const Text(
+                                  child: Text(
                                     'Paga',
                                     style: TextStyle(
                                       fontSize: 10,
                                       fontWeight: FontWeight.w600,
-                                      color: AppColors.income,
+                                      color: KuantoColorTokens.light().income,
                                     ),
                                   ),
                                 ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kuanto_app/core/design_system/design_system.dart';
 import 'package:kuanto_app/core/theme/app_theme.dart';
 import 'package:kuanto_app/features/dashboard/models/monthly_spending_forecast.dart';
 import 'package:kuanto_app/features/dashboard/provider/monthly_spending_forecast_provider.dart';
@@ -35,7 +36,7 @@ void main() {
           monthlySpendingForecastProvider.overrideWith((ref) async => forecast),
         ],
         child: MaterialApp(
-          theme: buildDarkTheme(AppColors.primary),
+          theme: buildDarkTheme(KuantoColorTokens.defaultLightMint),
           home: const Scaffold(
             body: SingleChildScrollView(
               child: MonthlyForecastCard(),
@@ -86,7 +87,7 @@ void main() {
           monthlySpendingForecastProvider.overrideWith((ref) async => forecast),
         ],
         child: MaterialApp(
-          theme: buildDarkTheme(AppColors.primary),
+          theme: buildDarkTheme(KuantoColorTokens.defaultLightMint),
           home: const Scaffold(
             body: SingleChildScrollView(
               child: MonthlyForecastCard(),

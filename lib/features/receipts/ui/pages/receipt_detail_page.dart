@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kuanto_app/core/router/app_router.dart';
-import 'package:kuanto_app/core/theme/app_theme.dart';
+import 'package:kuanto_app/core/design_system/design_system.dart';
 import 'package:kuanto_app/core/utils/formatters.dart';
 import 'package:kuanto_app/features/credit_cards/provider/credit_cards_provider.dart';
 import 'package:kuanto_app/features/receipts/models/receipt_models.dart';
@@ -63,14 +63,14 @@ class _ReceiptDetailPageState extends ConsumerState<ReceiptDetailPage> {
     } on NfceParseException catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message), backgroundColor: AppColors.expense),
+        SnackBar(content: Text(e.message), backgroundColor: context.kuanto.colors.expense),
       );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Falha ao reconsultar SEFAZ: $e'),
-          backgroundColor: AppColors.expense,
+          backgroundColor: context.kuanto.colors.expense,
         ),
       );
     } finally {
@@ -486,12 +486,12 @@ class _ReceiptDetailPageState extends ConsumerState<ReceiptDetailPage> {
                     fontSize: 13,
                     fontWeight:
                         hasAnyDiscount ? FontWeight.w600 : FontWeight.normal,
-                    color: hasAnyDiscount ? AppColors.income : mutedText,
+                    color: hasAnyDiscount ? context.kuanto.colors.income : mutedText,
                   ),
                   valueStyle: TextStyle(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w700,
-                    color: hasAnyDiscount ? AppColors.income : mutedText,
+                    color: hasAnyDiscount ? context.kuanto.colors.income : mutedText,
                   ),
                 ),
                 const SizedBox(height: 14),
@@ -512,10 +512,10 @@ class _ReceiptDetailPageState extends ConsumerState<ReceiptDetailPage> {
                     ),
                     Text(
                       CurrencyFormatter.format(receipt.finalAmount),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.w800,
-                        color: AppColors.expense,
+                        color: context.kuanto.colors.expense,
                       ),
                     ),
                   ],
@@ -701,10 +701,10 @@ class _ReceiptCouponItemRow extends StatelessWidget {
                 ),
                 Text(
                   '- ${CurrencyFormatter.format(item.discount)} desc.',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.income,
+                    color: context.kuanto.colors.income,
                   ),
                 ),
                 const SizedBox(height: 1),

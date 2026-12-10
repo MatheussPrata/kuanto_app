@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:kuanto_app/core/router/app_router.dart';
-import 'package:kuanto_app/core/theme/app_theme.dart';
+import 'package:kuanto_app/core/design_system/design_system.dart';
 import 'package:kuanto_app/features/auth/provider/auth_provider.dart';
 import 'package:kuanto_app/features/sharing/models/sharing_models.dart';
 import 'package:kuanto_app/features/sharing/provider/sharing_provider.dart';
@@ -200,7 +200,7 @@ class _SharingPageState extends ConsumerState<SharingPage> {
   void _showSuccess(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), backgroundColor: AppColors.income),
+      SnackBar(content: Text(message), backgroundColor: context.kuanto.colors.income),
     );
   }
 
@@ -249,7 +249,7 @@ class _SharingPageState extends ConsumerState<SharingPage> {
             children: [
               CircleAvatar(
                 radius: 32,
-                backgroundColor: AppColors.primary,
+                backgroundColor: context.kuanto.colors.brandPrimary,
                 child: const Icon(Icons.people, color: Colors.white, size: 32),
               ),
               const SizedBox(height: 12),
@@ -283,7 +283,7 @@ class _SharingPageState extends ConsumerState<SharingPage> {
           contentPadding:
               const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           leading: CircleAvatar(
-            backgroundColor: AppColors.primary,
+            backgroundColor: context.kuanto.colors.brandPrimary,
             child: const Icon(Icons.savings_outlined, color: Colors.white),
           ),
           title: const Text(
@@ -374,7 +374,7 @@ class _SharingPageState extends ConsumerState<SharingPage> {
           padding: const EdgeInsets.all(20),
           child: Column(
             children: [
-              const Icon(Icons.devices, size: 48, color: AppColors.primary),
+              Icon(Icons.devices, size: 48, color: context.kuanto.colors.brandPrimary),
               const SizedBox(height: 12),
               Text(
                 'Conecte dois dispositivos',

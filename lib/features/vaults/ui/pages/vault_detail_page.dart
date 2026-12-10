@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
-import 'package:kuanto_app/core/theme/app_theme.dart';
+import 'package:kuanto_app/core/design_system/design_system.dart';
 import 'package:kuanto_app/features/auth/provider/auth_provider.dart';
 import 'package:kuanto_app/features/vaults/models/vault_models.dart';
 import 'package:kuanto_app/features/vaults/provider/vaults_provider.dart';
@@ -54,14 +54,17 @@ class _VaultDetailPageState extends ConsumerState<VaultDetailPage> {
                   ? 'Valor guardado no cofre!'
                   : 'Retirada registrada!',
             ),
-            backgroundColor: AppColors.income,
+            backgroundColor: context.kuanto.colors.income,
           ),
         );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString()), backgroundColor: Colors.red),
+          SnackBar(
+            content: Text(e.toString()),
+            backgroundColor: context.kuanto.colors.expense,
+          ),
         );
       }
     } finally {
@@ -106,27 +109,15 @@ class _VaultDetailPageState extends ConsumerState<VaultDetailPage> {
   }
 
   Future<void> _deleteVault(Vault vault) async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = await KuantoDialog.confirm(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Excluir cofre?'),
-        content: Text(
+      title: 'Excluir cofre?',
+      message:
           'O cofre "${vault.name}" e todos os seus lançamentos serão removidos.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Colors.red),
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Excluir'),
-          ),
-        ],
-      ),
+      confirmLabel: 'Excluir',
+      isDanger: true,
     );
-    if (confirmed != true) return;
+    if (!confirmed) return;
 
     setState(() => _busy = true);
     try {
@@ -145,28 +136,15 @@ class _VaultDetailPageState extends ConsumerState<VaultDetailPage> {
   }
 
   Future<void> _deleteEntry(VaultEntry entry) async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = await KuantoDialog.confirm(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Excluir lançamento?'),
-        content: Text(
-          'Remover ${entry.isWithdrawal ? 'retirada' : 'aporte'} de '
+      title: 'Excluir lançamento?',
+      message: 'Remover ${entry.isWithdrawal ? 'retirada' : 'aporte'} de '
           '${_currency.format(entry.amount)}?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Colors.red),
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Excluir'),
-          ),
-        ],
-      ),
+      confirmLabel: 'Excluir',
+      isDanger: true,
     );
-    if (confirmed != true) return;
+    if (!confirmed) return;
 
     setState(() => _busy = true);
     try {
@@ -639,7 +617,7 @@ class _EntryTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDeposit = entry.isDeposit;
-    final color = isDeposit ? AppColors.income : Colors.redAccent;
+    final color = isDeposit ? context.kuanto.colors.income : Colors.redAccent;
     final author = isMe ? 'Você' : entry.username;
 
     return ListTile(

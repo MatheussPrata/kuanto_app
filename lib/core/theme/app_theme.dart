@@ -4,49 +4,6 @@ import 'package:kuanto_app/core/design_system/design_system.dart';
 import 'package:kuanto_app/features/home_widgets/services/home_widget_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Paleta legada mantida temporariamente como ponte de compatibilidade
-/// durante a migração incremental para `context.kuanto.colors` (Kuanto 3.0).
-class AppColors {
-  static const Color primary = Color(0xFF0C8577); // Mint oficial Kuanto 3.0
-  static const Color primaryVariant = Color(0xFF0B5C52);
-  static const Color secondary = Color(0xFF15803D);
-  static const Color secondaryVariant = Color(0xFF064E3B);
-  static const Color tertiary = Color(0xFF7C3AED); // Couple Violet
-  static const Color tertiaryVariant = Color(0xFF5B21B6);
-
-  // Semantic colors
-  static const Color income = Color(0xFF15803D);
-  static const Color expense = Color(0xFFDC2626);
-  static const Color warning = Color(0xFFB45309);
-  static const Color info = Color(0xFF0369A1);
-
-  // Category colors
-  static const List<Color> categoryColors = [
-    Color(0xFFE11D48), // Alimentação
-    Color(0xFF0369A1), // Transporte
-    Color(0xFF7C3AED), // Compras
-    Color(0xFFB45309), // Lazer
-    Color(0xFF059669), // Saúde
-    Color(0xFF4F46E5), // Educação
-    Color(0xFFDC2626), // Contas
-    Color(0xFFDB2777), // Moradia
-    Color(0xFF047857), // Investimento
-    Color(0xFF475569), // Outros
-  ];
-}
-
-/// Tokens legados v2 mapeados para o Kuanto 3.0.
-abstract final class KuantoColors {
-  static const Color mint = KuantoColorTokens.defaultDarkMint;
-  static const Color deepBlue = Color(0xFF0B1A2B);
-
-  static const Color background = Color(0xFFF8FAFC);
-  static const Color surface = Color(0xFFFFFFFF);
-
-  static const Color darkBackground = Color(0xFF0A1220);
-  static const Color darkSurface = Color(0xFF111928);
-}
-
 /// Constrói o tema claro do Kuanto 3.0 (restringindo customização apenas ao accent).
 ThemeData buildLightTheme(Color seedColor) =>
     KuantoThemeData.light(accent: seedColor);
