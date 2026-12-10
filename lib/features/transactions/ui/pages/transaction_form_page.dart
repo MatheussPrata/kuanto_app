@@ -5,8 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:uuid/uuid.dart';
 import 'package:kuanto_app/core/database/app_database.dart' as db;
+import 'package:kuanto_app/core/design_system/design_system.dart';
 import 'package:kuanto_app/core/router/app_router.dart';
-import 'package:kuanto_app/core/theme/app_theme.dart';
+import 'package:kuanto_app/core/sync/sync_provider.dart';
 import 'package:kuanto_app/core/utils/formatters.dart';
 import 'package:kuanto_app/features/auth/provider/auth_provider.dart';
 import 'package:kuanto_app/features/capture_notifications/models/captured_transaction_model.dart';
@@ -288,26 +289,14 @@ class _TransactionFormPageState extends ConsumerState<TransactionFormPage> {
         }
       }
 
-      ref.invalidate(monthTransactionsProvider);
-      ref.invalidate(transactionsListProvider);
-      ref.invalidate(monthlyStatsProvider);
-      ref.invalidate(recentMonthlyStatsProvider);
-      ref.invalidate(recurringListProvider);
-      ref.invalidate(tagSummariesProvider);
-      ref.invalidate(tagSummariesIncludingArchivedProvider);
-      ref.invalidate(dashboardInsightsProvider);
-
-      // Planning: refresh percentages/alerts and check thresholds in the
-      // background so the dialog can close immediately.
-      final container = ProviderScope.containerOf(context, listen: false);
+      invalidateTransactionMutation(ref);
       ref
-        ..invalidate(monthPlanningProvider)
-        ..invalidate(planningProgressProvider)
-        ..invalidate(planningAlertsProvider)
-        ..invalidate(unreadAlertsProvider)
-        ..invalidate(monthlyIncomeProvider)
-        ..invalidate(incomeAttributionProvider)
-        ..invalidate(monthSpentTotalProvider);
+        ..invalidate(recurringListProvider)
+        ..invalidate(tagSummariesProvider)
+        ..invalidate(tagSummariesIncludingArchivedProvider);
+
+      // Planning: check thresholds in the background so the form closes fast.
+      final container = ProviderScope.containerOf(context, listen: false);
       for (final scope in BudgetScope.values) {
         container
             .read(planningRepositoryProvider)
@@ -433,14 +422,14 @@ class _TransactionFormPageState extends ConsumerState<TransactionFormPage> {
             if (!widget.isEditing) ...[
               Card(
                 elevation: 0,
-                color: AppColors.primary.withAlpha(18),
+                color: context.kuanto.colors.brandPrimary.withAlpha(18),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
-                  side: BorderSide(color: AppColors.primary.withAlpha(50)),
+                  side: BorderSide(color: context.kuanto.colors.brandPrimary.withAlpha(50)),
                 ),
                 child: ListTile(
-                  leading: const CircleAvatar(
-                    backgroundColor: AppColors.primary,
+                  leading: CircleAvatar(
+                    backgroundColor: context.kuanto.colors.brandPrimary,
                     child: Icon(Icons.qr_code_scanner,
                         color: Colors.white, size: 20),
                   ),
@@ -453,7 +442,7 @@ class _TransactionFormPageState extends ConsumerState<TransactionFormPage> {
                     style: TextStyle(fontSize: 12),
                   ),
                   trailing:
-                      const Icon(Icons.chevron_right, color: AppColors.primary),
+                      Icon(Icons.chevron_right, color: context.kuanto.colors.brandPrimary),
                   onTap: () => context.push(RouteNames.receiptScanner),
                 ),
               ),
@@ -536,7 +525,7 @@ class _TransactionFormPageState extends ConsumerState<TransactionFormPage> {
             ElevatedButton(
               onPressed: _isSaving ? null : _save,
               child: _isSaving
-                  ? const SizedBox(
+                  ? SizedBox(
                       height: 20,
                       width: 20,
                       child: CircularProgressIndicator(strokeWidth: 2),
@@ -552,15 +541,15 @@ class _TransactionFormPageState extends ConsumerState<TransactionFormPage> {
   Widget _buildTypeToggle() {
     return SegmentedButton<bool>(
       showSelectedIcon: false,
-      segments: const [
+      segments: [
         ButtonSegment(
           value: true,
-          icon: Icon(Icons.arrow_downward, color: AppColors.expense),
+          icon: Icon(Icons.arrow_downward, color: context.kuanto.colors.expense),
           label: Text('Gasto'),
         ),
         ButtonSegment(
           value: false,
-          icon: Icon(Icons.arrow_upward, color: AppColors.income),
+          icon: Icon(Icons.arrow_upward, color: context.kuanto.colors.income),
           label: Text('Entrada'),
         ),
       ],
@@ -889,10 +878,7 @@ class _TransactionFormPageState extends ConsumerState<TransactionFormPage> {
                   ),
                 ),
                 TextButton.icon(
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute(
-                        builder: (_) => const CreditCardFormPage()),
-                  ),
+                  onPressed: () => context.push(RouteNames.creditCardForm),
                   icon: const Icon(Icons.add, size: 16),
                   label: const Text('Cadastrar Cartão'),
                 ),
@@ -948,10 +934,7 @@ class _TransactionFormPageState extends ConsumerState<TransactionFormPage> {
               Align(
                 alignment: Alignment.centerRight,
                 child: TextButton.icon(
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute(
-                        builder: (_) => const CreditCardFormPage()),
-                  ),
+                  onPressed: () => context.push(RouteNames.creditCardForm),
                   icon: const Icon(Icons.add, size: 14),
                   label:
                       const Text('Novo Cartão', style: TextStyle(fontSize: 12)),
@@ -996,12 +979,12 @@ class _TransactionFormPageState extends ConsumerState<TransactionFormPage> {
       decoration: BoxDecoration(
         color: isBestDay
             ? Colors.green.shade50
-            : AppColors.primary.withOpacity(0.08),
+            : context.kuanto.colors.brandPrimary.withOpacity(0.08),
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
           color: isBestDay
               ? Colors.green.shade300
-              : AppColors.primary.withOpacity(0.25),
+              : context.kuanto.colors.brandPrimary.withOpacity(0.25),
         ),
       ),
       child: Column(
@@ -1012,7 +995,7 @@ class _TransactionFormPageState extends ConsumerState<TransactionFormPage> {
               Icon(
                 isBestDay ? Icons.auto_awesome : Icons.info_outline,
                 size: 18,
-                color: isBestDay ? AppColors.income : AppColors.primary,
+                color: isBestDay ? context.kuanto.colors.income : context.kuanto.colors.brandPrimary,
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -1021,7 +1004,7 @@ class _TransactionFormPageState extends ConsumerState<TransactionFormPage> {
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 13,
-                    color: isBestDay ? AppColors.income : AppColors.primary,
+                    color: isBestDay ? context.kuanto.colors.income : context.kuanto.colors.brandPrimary,
                   ),
                 ),
               ),
@@ -1097,8 +1080,8 @@ class _TransactionFormPageState extends ConsumerState<TransactionFormPage> {
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.receipt_long,
-                        color: AppColors.primary, size: 20),
+                    Icon(Icons.receipt_long,
+                        color: context.kuanto.colors.brandPrimary, size: 20),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -1187,10 +1170,10 @@ class _TransactionFormPageState extends ConsumerState<TransactionFormPage> {
                                 if (item.discount > 0.005)
                                   Text(
                                     'Desconto: -${CurrencyFormatter.format(item.discount)}',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 11,
                                       fontWeight: FontWeight.w600,
-                                      color: AppColors.income,
+                                      color: context.kuanto.colors.income,
                                     ),
                                   ),
                               ],
@@ -1199,10 +1182,10 @@ class _TransactionFormPageState extends ConsumerState<TransactionFormPage> {
                           const SizedBox(width: 8),
                           Text(
                             CurrencyFormatter.format(item.totalPrice),
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.bold,
-                              color: AppColors.expense,
+                              color: context.kuanto.colors.expense,
                             ),
                           ),
                         ],
@@ -1224,10 +1207,10 @@ class _TransactionFormPageState extends ConsumerState<TransactionFormPage> {
                       ),
                       Text(
                         '-${CurrencyFormatter.format(receipt.discountTotal)}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
-                          color: AppColors.income,
+                          color: context.kuanto.colors.income,
                         ),
                       ),
                     ],
@@ -1246,10 +1229,10 @@ class _TransactionFormPageState extends ConsumerState<TransactionFormPage> {
                     ),
                     Text(
                       CurrencyFormatter.format(receipt.totalAmount),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.bold,
-                        color: AppColors.expense,
+                        color: context.kuanto.colors.expense,
                       ),
                     ),
                   ],

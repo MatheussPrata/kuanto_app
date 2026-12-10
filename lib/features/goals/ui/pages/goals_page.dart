@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kuanto_app/core/database/app_database.dart' as db;
-import 'package:kuanto_app/core/theme/app_theme.dart';
+import 'package:kuanto_app/core/design_system/design_system.dart';
 import 'package:kuanto_app/core/utils/formatters.dart';
 import 'package:kuanto_app/core/widgets/empty_state.dart';
 import 'package:kuanto_app/features/goals/provider/goals_provider.dart';
@@ -215,7 +215,7 @@ class _GoalFormState extends ConsumerState<_GoalForm> {
           targetAmount: target,
           savedAmount: _parse(_saved.text),
           targetDate: _targetDate,
-          color: widget.goal?.color ?? AppColors.secondary.value,
+          color: widget.goal?.color ?? context.kuanto.colors.income.value,
         );
     if (mounted) Navigator.of(context).pop();
   }

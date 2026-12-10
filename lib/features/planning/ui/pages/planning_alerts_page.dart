@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:kuanto_app/core/theme/app_theme.dart';
+import 'package:kuanto_app/core/design_system/design_system.dart';
 import 'package:kuanto_app/core/utils/formatters.dart';
 import 'package:kuanto_app/features/planning/models/planning_models.dart';
 import 'package:kuanto_app/features/planning/provider/planning_provider.dart';
@@ -126,8 +126,8 @@ class _AlertTile extends StatelessWidget {
             Container(
               width: 8,
               height: 8,
-              decoration: const BoxDecoration(
-                color: AppColors.primary,
+              decoration: BoxDecoration(
+                color: context.kuanto.colors.brandPrimary,
                 shape: BoxShape.circle,
               ),
             ),
@@ -149,8 +149,8 @@ class _AlertTile extends StatelessWidget {
   }
 
   Color _alertColor(int threshold) {
-    if (threshold >= 100) return AppColors.expense;
+    if (threshold >= 100) return KuantoColorTokens.light().expense;
     if (threshold >= 90) return const Color(0xFFFB8C00);
-    return AppColors.warning;
+    return KuantoColorTokens.light().warning;
   }
 }

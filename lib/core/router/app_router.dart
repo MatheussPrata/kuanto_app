@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:kuanto_app/core/design_system/design_system.dart';
 import 'package:kuanto_app/features/auth/provider/auth_provider.dart';
 import 'package:kuanto_app/features/auth/ui/pages/forgot_password_page.dart';
 import 'package:kuanto_app/features/auth/ui/pages/login_page.dart';
@@ -10,10 +11,17 @@ import 'package:kuanto_app/features/capture_notifications/models/captured_transa
 import 'package:kuanto_app/features/capture_notifications/ui/pages/capture_review_page.dart';
 import 'package:kuanto_app/features/categories/ui/pages/categories_page.dart';
 import 'package:kuanto_app/features/categories/ui/pages/category_form_page.dart';
+import 'package:kuanto_app/features/credit_cards/models/credit_card_model.dart';
+import 'package:kuanto_app/features/credit_cards/ui/pages/credit_card_detail_page.dart';
+import 'package:kuanto_app/features/credit_cards/ui/pages/credit_card_form_page.dart';
+import 'package:kuanto_app/features/credit_cards/ui/pages/credit_cards_page.dart';
 import 'package:kuanto_app/features/goals/ui/pages/goals_page.dart';
 import 'package:kuanto_app/features/home_widgets/ui/pages/widgets_settings_page.dart';
 import 'package:kuanto_app/features/insights/ui/pages/monthly_wrapped_page.dart';
 import 'package:kuanto_app/features/navigation/ui/pages/main_shell_page.dart';
+import 'package:kuanto_app/features/planning/models/planning_models.dart';
+import 'package:kuanto_app/features/planning/ui/pages/budget_setup_page.dart';
+import 'package:kuanto_app/features/planning/ui/pages/planning_alerts_page.dart';
 import 'package:kuanto_app/features/receipts/models/receipt_models.dart';
 import 'package:kuanto_app/features/receipts/ui/pages/receipt_detail_page.dart';
 import 'package:kuanto_app/features/receipts/ui/pages/receipt_price_history_page.dart';
@@ -58,6 +66,33 @@ class RouteNames {
   static const String priceHistory = '/price-history';
   static const String imports = '/imports';
   static const String captureReview = '/capture/review';
+  static const String creditCards = '/credit-cards';
+  static const String creditCardForm = '/credit-cards/form';
+  static const String creditCardDetail = '/credit-cards/detail';
+  static const String budgetSetup = '/planning/budget-setup';
+  static const String planningAlerts = '/planning/alerts';
+}
+
+CustomTransitionPage<T> _kuantoPage<T>(GoRouterState state, Widget child) {
+  return CustomTransitionPage<T>(
+    key: state.pageKey,
+    child: child,
+    transitionDuration: const Duration(milliseconds: 200),
+    reverseTransitionDuration: const Duration(milliseconds: 180),
+    transitionsBuilder: (context, animation, secondaryAnimation, child) {
+      final curved = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic);
+      return FadeTransition(
+        opacity: curved,
+        child: SlideTransition(
+          position: Tween<Offset>(
+            begin: const Offset(0, 0.03),
+            end: Offset.zero,
+          ).animate(curved),
+          child: child,
+        ),
+      );
+    },
+  );
 }
 
 /// GoRouter provider with auth state listening
@@ -264,22 +299,45 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: RouteNames.captureReview,
         builder: (context, state) => const CaptureReviewPage(),
       ),
+      GoRoute(
+        path: RouteNames.creditCards,
+        pageBuilder: (context, state) =>
+            _kuantoPage(state, const CreditCardsPage()),
+      ),
+      GoRoute(
+        path: RouteNames.creditCardForm,
+        pageBuilder: (context, state) {
+          final card = state.extra as CreditCardItem?;
+          return _kuantoPage(state, CreditCardFormPage(card: card));
+        },
+      ),
+      GoRoute(
+        path: RouteNames.creditCardDetail,
+        pageBuilder: (context, state) {
+          final card = state.extra as CreditCardItem;
+          return _kuantoPage(state, CreditCardDetailPage(card: card));
+        },
+      ),
+      GoRoute(
+        path: RouteNames.budgetSetup,
+        pageBuilder: (context, state) {
+          final plan = state.extra as BudgetPlan;
+          return _kuantoPage(state, BudgetSetupPage(plan: plan));
+        },
+      ),
+      GoRoute(
+        path: RouteNames.planningAlerts,
+        pageBuilder: (context, state) =>
+            _kuantoPage(state, const PlanningAlertsPage()),
+      ),
     ],
     errorBuilder: (context, state) => Scaffold(
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.error_outline, size: 64, color: Colors.red),
-            const SizedBox(height: 16),
-            const Text('Página não encontrada'),
-            const SizedBox(height: 16),
-            ElevatedButton(
-              onPressed: () => context.go(RouteNames.dashboard),
-              child: const Text('Voltar ao Início'),
-            ),
-          ],
-        ),
+      body: KuantoEmptyState(
+        icon: Icons.explore_off_rounded,
+        title: 'Página não encontrada',
+        subtitle: 'A rota solicitada não existe ou foi movida.',
+        actionLabel: 'Voltar ao Início',
+        onAction: () => context.go(RouteNames.dashboard),
       ),
     ),
   );

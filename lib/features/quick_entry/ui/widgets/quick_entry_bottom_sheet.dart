@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:uuid/uuid.dart';
 import 'package:kuanto_app/core/router/app_router.dart';
-import 'package:kuanto_app/core/theme/app_theme.dart';
+import 'package:kuanto_app/core/design_system/design_system.dart';
 import 'package:kuanto_app/core/utils/formatters.dart';
 import 'package:kuanto_app/features/auth/provider/auth_provider.dart';
 import 'package:kuanto_app/features/categories/models/category_models.dart'
@@ -432,7 +432,7 @@ class _QuickEntryBottomSheetState extends ConsumerState<QuickEntryBottomSheet> {
                   child: Text(
                     _voiceStatus!,
                     style: TextStyle(
-                      color: AppColors.primary,
+                      color: context.kuanto.colors.brandPrimary,
                       fontSize: 13,
                     ),
                   ),
@@ -493,7 +493,7 @@ class _QuickEntryBottomSheetState extends ConsumerState<QuickEntryBottomSheet> {
       child: IconButton(
         icon: Icon(
           _isListening ? Icons.mic : Icons.mic_none,
-          color: _isListening ? AppColors.expense : null,
+          color: _isListening ? context.kuanto.colors.expense : null,
         ),
         tooltip: _isListening ? 'Parar de ouvir' : 'Falar',
         onPressed: _toggleVoice,
@@ -521,7 +521,7 @@ class _QuickEntryBottomSheetState extends ConsumerState<QuickEntryBottomSheet> {
               avatar: Icon(
                 _parsed.isExpense ? Icons.arrow_downward : Icons.arrow_upward,
                 size: 16,
-                color: _parsed.isExpense ? AppColors.expense : AppColors.income,
+                color: _parsed.isExpense ? context.kuanto.colors.expense : context.kuanto.colors.income,
               ),
               label: Text(CurrencyFormatter.format(_parsed.amount)),
             ),
@@ -535,7 +535,7 @@ class _QuickEntryBottomSheetState extends ConsumerState<QuickEntryBottomSheet> {
       avatar: Icon(
         _parsed.isExpense ? Icons.arrow_downward : Icons.arrow_upward,
         size: 16,
-        color: _parsed.isExpense ? AppColors.expense : AppColors.income,
+        color: _parsed.isExpense ? context.kuanto.colors.expense : context.kuanto.colors.income,
       ),
       label: Text(_parsed.isExpense ? 'Despesa' : 'Receita'),
       onPressed: () {

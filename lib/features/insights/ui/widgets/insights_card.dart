@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:kuanto_app/core/router/app_router.dart';
-import 'package:kuanto_app/core/theme/app_theme.dart';
+import 'package:kuanto_app/core/design_system/design_system.dart';
 import 'package:kuanto_app/core/utils/formatters.dart';
 import 'package:kuanto_app/features/insights/models/insights_models.dart';
 import 'package:kuanto_app/features/insights/provider/insights_provider.dart';
@@ -33,10 +33,10 @@ class InsightsCard extends ConsumerWidget {
           children: [
             Row(
               children: [
-                const Icon(
+                Icon(
                   Icons.auto_awesome_outlined,
                   size: 20,
-                  color: AppColors.primary,
+                  color: context.kuanto.colors.brandPrimary,
                 ),
                 const SizedBox(width: 8),
                 Text(
@@ -96,8 +96,8 @@ class _AnomalyTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final percent = anomaly.percentAboveBaseline.round();
     final severityColor = anomaly.severity == AnomalySeverity.critical
-        ? AppColors.expense
-        : AppColors.warning;
+        ? context.kuanto.colors.expense
+        : context.kuanto.colors.warning;
 
     return InkWell(
       borderRadius: BorderRadius.circular(10),
@@ -203,11 +203,11 @@ class _SubscriptionTile extends ConsumerWidget {
             children: [
               CircleAvatar(
                 radius: 18,
-                backgroundColor: AppColors.primary.withAlpha(24),
-                child: const Icon(
+                backgroundColor: context.kuanto.colors.brandPrimary.withAlpha(24),
+                child: Icon(
                   Icons.autorenew,
                   size: 18,
-                  color: AppColors.primary,
+                  color: context.kuanto.colors.brandPrimary,
                 ),
               ),
               const SizedBox(width: 12),

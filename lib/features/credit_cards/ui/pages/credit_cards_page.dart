@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:kuanto_app/core/database/app_database.dart' as db;
+import 'package:kuanto_app/core/design_system/design_system.dart';
+import 'package:kuanto_app/core/router/app_router.dart';
 import 'package:kuanto_app/core/theme/app_theme.dart';
 import 'package:kuanto_app/core/utils/formatters.dart';
 import 'package:kuanto_app/features/categories/models/category_models.dart';
@@ -10,8 +13,6 @@ import 'package:kuanto_app/features/credit_cards/models/credit_card_model.dart';
 import 'package:kuanto_app/features/credit_cards/provider/credit_cards_provider.dart';
 import 'package:kuanto_app/features/credit_cards/repository/credit_cards_repository.dart';
 import 'package:kuanto_app/features/credit_cards/services/credit_card_invoice_payment_service.dart';
-import 'package:kuanto_app/features/credit_cards/ui/pages/credit_card_detail_page.dart';
-import 'package:kuanto_app/features/credit_cards/ui/pages/credit_card_form_page.dart';
 import 'package:kuanto_app/features/credit_cards/ui/widgets/advance_installments_bottom_sheet.dart';
 import 'package:kuanto_app/features/credit_cards/ui/widgets/credit_card_visual.dart';
 import 'package:kuanto_app/features/credit_cards/ui/widgets/invoice_forecast_timeline.dart';
@@ -21,7 +22,6 @@ import 'package:kuanto_app/features/planning/provider/planning_provider.dart';
 import 'package:kuanto_app/features/transactions/provider/transactions_provider.dart';
 import 'package:kuanto_app/features/planning/ui/planning_ui_helpers.dart';
 import 'package:kuanto_app/features/receipts/ui/receipt_navigation.dart';
-import 'package:kuanto_app/features/transactions/ui/pages/transaction_form_page.dart';
 
 class CreditCardsPage extends ConsumerStatefulWidget {
   const CreditCardsPage({super.key});
@@ -123,14 +123,14 @@ class _CreditCardsPageState extends ConsumerState<CreditCardsPage> {
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Icon(Icons.block, size: 16, color: AppColors.expense),
+                          Icon(Icons.block, size: 16, color: context.kuanto.colors.expense),
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text(
                               'A fatura não pode ser menor que o total já lançado (${CurrencyFormatter.format(spent)}).',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12,
-                                color: AppColors.expense,
+                                color: context.kuanto.colors.expense,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
@@ -168,7 +168,7 @@ class _CreditCardsPageState extends ConsumerState<CreditCardsPage> {
             actions: [
               if (current > 0)
                 TextButton(
-                  style: TextButton.styleFrom(foregroundColor: AppColors.expense),
+                  style: TextButton.styleFrom(foregroundColor: context.kuanto.colors.expense),
                   onPressed: () {
                     controller.text = '';
                     Navigator.of(ctx).pop(true);
@@ -368,57 +368,39 @@ class _CreditCardsPageState extends ConsumerState<CreditCardsPage> {
         actions: [
           IconButton(
             tooltip: 'Novo Cartão',
-            icon: const Icon(Icons.add),
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const CreditCardFormPage()),
-            ),
+            icon: const Icon(Icons.add_rounded),
+            onPressed: () => context.push(RouteNames.creditCardForm),
           ),
         ],
       ),
       body: cardsAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('Erro ao carregar cartões: $e')),
+        loading: () => Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            children: const [
+              KuantoSkeleton.card(height: 52),
+              SizedBox(height: 16),
+              KuantoSkeleton.card(height: 190),
+              SizedBox(height: 16),
+              KuantoSkeleton.card(height: 110),
+            ],
+          ),
+        ),
+        error: (e, _) => KuantoEmptyState(
+          icon: Icons.error_outline_rounded,
+          title: 'Erro ao carregar cartões',
+          subtitle: '$e',
+        ),
         data: (cards) {
           if (cards.isEmpty) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(32),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      Icons.credit_card_outlined,
-                      size: 72,
-                      color: Colors.grey.shade400,
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      'Nenhum cartão cadastrado',
-                      style: Theme.of(context)
-                          .textTheme
-                          .titleLarge
-                          ?.copyWith(fontWeight: FontWeight.bold),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Cadastre seus cartões de crédito para acompanhar faturas, '
-                      'ciclos de fechamento, melhor dia de compra e parcelamentos.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.grey.shade600),
-                    ),
-                    const SizedBox(height: 24),
-                    ElevatedButton.icon(
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => const CreditCardFormPage(),
-                        ),
-                      ),
-                      icon: const Icon(Icons.add),
-                      label: const Text('Adicionar Primeiro Cartão'),
-                    ),
-                  ],
-                ),
-              ),
+            return KuantoEmptyState(
+              icon: Icons.credit_card_outlined,
+              title: 'Nenhum cartão cadastrado',
+              subtitle:
+                  'Cadastre seus cartões de crédito para acompanhar faturas, '
+                  'ciclos de fechamento, melhor dia de compra e parcelamentos.',
+              actionLabel: 'Adicionar Primeiro Cartão',
+              onAction: () => context.push(RouteNames.creditCardForm),
             );
           }
 
@@ -438,7 +420,7 @@ class _CreditCardsPageState extends ConsumerState<CreditCardsPage> {
               ref.invalidate(cardForecastProvider);
             },
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 112),
               children: [
                 _buildMonthSelector(selectedMonth),
                 const SizedBox(height: 12),
@@ -463,61 +445,54 @@ class _CreditCardsPageState extends ConsumerState<CreditCardsPage> {
           );
         },
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) => const TransactionFormPage(isEditing: false),
-          ),
-        ),
-        icon: const Icon(Icons.add_shopping_cart),
-        label: const Text('Novo Gasto'),
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
-      ),
     );
   }
 
   Widget _buildMonthSelector(DateTime selectedMonth) {
-    return Card(
-      elevation: 0,
-      color: Theme.of(context).colorScheme.surfaceVariant.withOpacity(0.5),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            IconButton(
-              icon: const Icon(Icons.chevron_left),
-              tooltip: 'Mês anterior',
-              onPressed: () {
-                ref.read(creditCardsSelectedMonthProvider.notifier).state =
-                    DateTime(selectedMonth.year, selectedMonth.month - 1, 1);
-              },
-            ),
-            Row(
-              children: [
-                const Icon(Icons.calendar_month, size: 20, color: AppColors.primary),
-                const SizedBox(width: 8),
-                Text(
-                  'Fatura de ${planningMonthLabel(selectedMonth)}',
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                  ),
+    final k = context.kuanto;
+    final c = k.colors;
+
+    return KuantoCard(
+      variant: KuantoCardVariant.subtle,
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          KuantoIconButton(
+            icon: Icons.chevron_left_rounded,
+            tooltip: 'Mês anterior',
+            variant: KuantoIconButtonVariant.ghost,
+            size: 36,
+            onPressed: () {
+              ref.read(creditCardsSelectedMonthProvider.notifier).state =
+                  DateTime(selectedMonth.year, selectedMonth.month - 1, 1);
+            },
+          ),
+          Row(
+            children: [
+              Icon(Icons.calendar_month_rounded, size: 18, color: c.brandPrimary),
+              const SizedBox(width: 8),
+              Text(
+                'Fatura de ${planningMonthLabel(selectedMonth)}',
+                style: k.typography.labelLg.copyWith(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: c.textPrimary,
                 ),
-              ],
-            ),
-            IconButton(
-              icon: const Icon(Icons.chevron_right),
-              tooltip: 'Próximo mês',
-              onPressed: () {
-                ref.read(creditCardsSelectedMonthProvider.notifier).state =
-                    DateTime(selectedMonth.year, selectedMonth.month + 1, 1);
-              },
-            ),
-          ],
-        ),
+              ),
+            ],
+          ),
+          KuantoIconButton(
+            icon: Icons.chevron_right_rounded,
+            tooltip: 'Próximo mês',
+            variant: KuantoIconButtonVariant.ghost,
+            size: 36,
+            onPressed: () {
+              ref.read(creditCardsSelectedMonthProvider.notifier).state =
+                  DateTime(selectedMonth.year, selectedMonth.month + 1, 1);
+            },
+          ),
+        ],
       ),
     );
   }
@@ -566,9 +541,7 @@ class _CreditCardsPageState extends ConsumerState<CreditCardsPage> {
           ActionChip(
             avatar: const Icon(Icons.add, size: 16),
             label: const Text('Novo'),
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const CreditCardFormPage()),
-            ),
+            onPressed: () => context.push(RouteNames.creditCardForm),
           ),
         ],
       ),
@@ -601,29 +574,30 @@ class _CreditCardsPageState extends ConsumerState<CreditCardsPage> {
           card: card,
           spent: spent,
           invoiceTotal: invoiceTotal,
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) => CreditCardDetailPage(card: card),
-            ),
-          ),
+          onTap: () => context.push(RouteNames.creditCardDetail, extra: card),
         ),
         const SizedBox(height: 12),
 
-        // Badges: Melhor dia de compra & Status da Fatura
+        // Badges: Melhor dia de compra & Status da Fatura (token-driven Light/Dark)
         Row(
           children: [
             Expanded(
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                 decoration: BoxDecoration(
-                  color: Colors.green.shade50,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.green.shade200),
+                  color: context.kuanto.colors.incomeContainer,
+                  borderRadius: context.kuanto.radius.smBorder,
+                  border: Border.all(
+                    color: context.kuanto.colors.income.withAlpha(77),
+                  ),
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.auto_awesome,
-                        size: 16, color: Color(0xFF2E7D32)),
+                    Icon(
+                      Icons.auto_awesome_rounded,
+                      size: 16,
+                      color: context.kuanto.colors.income,
+                    ),
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
@@ -707,8 +681,8 @@ class _CreditCardsPageState extends ConsumerState<CreditCardsPage> {
                           Icons.receipt_long,
                           size: 20,
                           color: difference > 0
-                              ? AppColors.warning
-                              : AppColors.primary,
+                              ? context.kuanto.colors.warning
+                              : context.kuanto.colors.brandPrimary,
                         ),
                         const SizedBox(width: 8),
                         const Text(
@@ -735,10 +709,10 @@ class _CreditCardsPageState extends ConsumerState<CreditCardsPage> {
                 const SizedBox(height: 6),
                 Text(
                   CurrencyFormatter.format(effectiveInvoice),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 22,
                     fontWeight: FontWeight.bold,
-                    color: AppColors.expense,
+                    color: context.kuanto.colors.expense,
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -752,10 +726,10 @@ class _CreditCardsPageState extends ConsumerState<CreditCardsPage> {
                     if (card.limitAmount > 0)
                       Text(
                         'Disp.: ${CurrencyFormatter.format(available)}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
-                          color: AppColors.income,
+                          color: context.kuanto.colors.income,
                         ),
                       ),
                   ],
@@ -801,8 +775,8 @@ class _CreditCardsPageState extends ConsumerState<CreditCardsPage> {
                     ),
                     child: Row(
                       children: [
-                        const Icon(Icons.help_outline,
-                            size: 18, color: AppColors.warning),
+                        Icon(Icons.help_outline,
+                            size: 18, color: context.kuanto.colors.warning),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
@@ -864,9 +838,9 @@ class _CreditCardsPageState extends ConsumerState<CreditCardsPage> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Row(
+                    Row(
                       children: [
-                        Icon(Icons.credit_card, color: AppColors.primary),
+                        Icon(Icons.credit_card, color: context.kuanto.colors.brandPrimary),
                         SizedBox(width: 8),
                         Text(
                           'Resumo de Todos os Cartões',
@@ -899,10 +873,10 @@ class _CreditCardsPageState extends ConsumerState<CreditCardsPage> {
                           const SizedBox(height: 4),
                           Text(
                             CurrencyFormatter.format(totalInvoice),
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 20,
                               fontWeight: FontWeight.bold,
-                              color: AppColors.expense,
+                              color: context.kuanto.colors.expense,
                             ),
                           ),
                         ],
@@ -940,8 +914,8 @@ class _CreditCardsPageState extends ConsumerState<CreditCardsPage> {
                     ),
                     child: Row(
                       children: [
-                        const Icon(Icons.help_outline,
-                            size: 16, color: AppColors.warning),
+                        Icon(Icons.help_outline,
+                            size: 16, color: context.kuanto.colors.warning),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
@@ -969,10 +943,10 @@ class _CreditCardsPageState extends ConsumerState<CreditCardsPage> {
                       ),
                       Text(
                         '${CurrencyFormatter.format(availableLimit)} / ${CurrencyFormatter.format(totalLimit)}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
-                          color: AppColors.income,
+                          color: context.kuanto.colors.income,
                         ),
                       ),
                     ],
@@ -992,7 +966,7 @@ class _CreditCardsPageState extends ConsumerState<CreditCardsPage> {
       children: [
         Row(
           children: [
-            const Icon(Icons.trending_up, size: 20, color: AppColors.primary),
+            Icon(Icons.trending_up, size: 20, color: context.kuanto.colors.brandPrimary),
             const SizedBox(width: 8),
             Text(
               'Previsão das Próximas Faturas',
@@ -1022,8 +996,8 @@ class _CreditCardsPageState extends ConsumerState<CreditCardsPage> {
       children: [
         Row(
           children: [
-            const Icon(Icons.pie_chart_outline,
-                size: 20, color: AppColors.primary),
+            Icon(Icons.pie_chart_outline,
+                size: 20, color: context.kuanto.colors.brandPrimary),
             const SizedBox(width: 8),
             Text(
               'Gastos por Categoria no Cartão',
@@ -1108,8 +1082,8 @@ class _CreditCardsPageState extends ConsumerState<CreditCardsPage> {
           CircleAvatar(
             radius: 16,
             backgroundColor: Colors.amber.shade100,
-            child: const Icon(Icons.help_outline,
-                size: 18, color: AppColors.warning),
+            child: Icon(Icons.help_outline,
+                size: 18, color: context.kuanto.colors.warning),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -1129,10 +1103,10 @@ class _CreditCardsPageState extends ConsumerState<CreditCardsPage> {
           ),
           Text(
             CurrencyFormatter.format(amount),
-            style: const TextStyle(
+            style: TextStyle(
               fontWeight: FontWeight.bold,
               fontSize: 14,
-              color: AppColors.warning,
+              color: context.kuanto.colors.warning,
             ),
           ),
         ],
@@ -1147,7 +1121,7 @@ class _CreditCardsPageState extends ConsumerState<CreditCardsPage> {
     final iconData = categoryIcon(cat?.icon ?? 'category');
     final color = cat != null && cat.color != 0
         ? Color(cat.color)
-        : AppColors.primary;
+        : context.kuanto.colors.brandPrimary;
 
     return Row(
       children: [
@@ -1175,10 +1149,10 @@ class _CreditCardsPageState extends ConsumerState<CreditCardsPage> {
         ),
         Text(
           CurrencyFormatter.format(amount),
-          style: const TextStyle(
+          style: TextStyle(
             fontWeight: FontWeight.bold,
             fontSize: 14,
-            color: AppColors.expense,
+            color: context.kuanto.colors.expense,
           ),
         ),
       ],
@@ -1212,8 +1186,8 @@ class _CreditCardsPageState extends ConsumerState<CreditCardsPage> {
       children: [
         Row(
           children: [
-            const Icon(Icons.format_list_bulleted,
-                size: 20, color: AppColors.primary),
+            Icon(Icons.format_list_bulleted,
+                size: 20, color: context.kuanto.colors.brandPrimary),
             const SizedBox(width: 8),
             Text(
               'Lançamentos nesta Fatura',
@@ -1268,7 +1242,7 @@ class _CreditCardsPageState extends ConsumerState<CreditCardsPage> {
             child: ListTile(
               leading: CircleAvatar(
                 backgroundColor: Colors.amber.shade100,
-                child: const Icon(Icons.help_outline, color: AppColors.warning),
+                child: Icon(Icons.help_outline, color: context.kuanto.colors.warning),
               ),
               title: const Text(
                 'Gastos não informados (Diferença)',
@@ -1280,10 +1254,10 @@ class _CreditCardsPageState extends ConsumerState<CreditCardsPage> {
               ),
               trailing: Text(
                 CurrencyFormatter.format(difference),
-                style: const TextStyle(
+                style: TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 15,
-                  color: AppColors.warning,
+                  color: context.kuanto.colors.warning,
                 ),
               ),
             ),
@@ -1318,9 +1292,9 @@ class _CreditCardsPageState extends ConsumerState<CreditCardsPage> {
                     margin: const EdgeInsets.symmetric(vertical: 4),
                     child: ListTile(
                       leading: CircleAvatar(
-                        backgroundColor: AppColors.expense.withOpacity(0.12),
-                        child: const Icon(Icons.credit_card,
-                            color: AppColors.expense),
+                        backgroundColor: context.kuanto.colors.expense.withOpacity(0.12),
+                        child: Icon(Icons.credit_card,
+                            color: context.kuanto.colors.expense),
                       ),
                        title: Row(
                          children: [
@@ -1340,16 +1314,16 @@ class _CreditCardsPageState extends ConsumerState<CreditCardsPage> {
                                  vertical: 2,
                                ),
                                decoration: BoxDecoration(
-                                 color: AppColors.income.withAlpha(30),
+                                 color: context.kuanto.colors.income.withAlpha(30),
                                  borderRadius: BorderRadius.circular(4),
                                ),
-                               child: const Row(
+                               child: Row(
                                  mainAxisSize: MainAxisSize.min,
                                  children: [
                                    Icon(
                                      Icons.receipt_long,
                                      size: 10,
-                                     color: AppColors.income,
+                                     color: context.kuanto.colors.income,
                                    ),
                                    SizedBox(width: 3),
                                    Text(
@@ -1357,7 +1331,7 @@ class _CreditCardsPageState extends ConsumerState<CreditCardsPage> {
                                      style: TextStyle(
                                        fontSize: 9,
                                        fontWeight: FontWeight.bold,
-                                       color: AppColors.income,
+                                       color: context.kuanto.colors.income,
                                      ),
                                    ),
                                  ],
@@ -1376,10 +1350,10 @@ class _CreditCardsPageState extends ConsumerState<CreditCardsPage> {
                           children: [
                             Text(
                               CurrencyFormatter.format(tx.amount),
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontWeight: FontWeight.bold,
                                 fontSize: 15,
-                                color: AppColors.expense,
+                                color: context.kuanto.colors.expense,
                               ),
                             ),
                             if (card != null &&
@@ -1390,7 +1364,7 @@ class _CreditCardsPageState extends ConsumerState<CreditCardsPage> {
                               IconButton(
                                 icon: const Icon(Icons.fast_forward, size: 20),
                                 tooltip: 'Adiantar parcelas',
-                                color: AppColors.primary,
+                                color: context.kuanto.colors.brandPrimary,
                                 onPressed: () => showAdvanceInstallmentsBottomSheet(
                                   context: context,
                                   card: card,

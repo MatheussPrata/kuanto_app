@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:kuanto_app/core/design_system/design_system.dart';
 import 'package:kuanto_app/core/theme/app_theme.dart';
 import 'package:kuanto_app/core/utils/formatters.dart';
 import 'package:kuanto_app/core/widgets/empty_state.dart';
@@ -320,7 +321,7 @@ class _SummarySlide extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final positive = wrapped.savings >= 0;
-    final savingsColor = positive ? AppColors.income : AppColors.expense;
+    final savingsColor = positive ? context.kuanto.colors.income : context.kuanto.colors.expense;
 
     return _SlideScroll(
       child: Column(
@@ -335,7 +336,7 @@ class _SummarySlide extends StatelessWidget {
                   label: 'Receitas',
                   value: CurrencyFormatter.format(wrapped.income),
                   icon: Icons.south_west,
-                  color: AppColors.income,
+                  color: context.kuanto.colors.income,
                 ),
               ),
               const SizedBox(width: 12),
@@ -344,7 +345,7 @@ class _SummarySlide extends StatelessWidget {
                   label: 'Despesas',
                   value: CurrencyFormatter.format(wrapped.expense),
                   icon: Icons.north_east,
-                  color: AppColors.expense,
+                  color: context.kuanto.colors.expense,
                 ),
               ),
             ],
@@ -381,7 +382,7 @@ class _MonthHero extends StatelessWidget {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(24),
         gradient: LinearGradient(
-          colors: [scheme.primary, KuantoColors.mint],
+          colors: [scheme.primary, KuantoColorTokens.defaultDarkMint],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -497,7 +498,7 @@ class _ComparisonCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final delta = wrapped.savingsDelta;
     final improved = delta >= 0;
-    final deltaColor = improved ? AppColors.income : AppColors.expense;
+    final deltaColor = improved ? context.kuanto.colors.income : context.kuanto.colors.expense;
     final expenseChange = wrapped.expenseChangePercent;
 
     return Card(
@@ -697,7 +698,7 @@ class _GrowthCard extends StatelessWidget {
                   child: _MiniStat(
                     label: 'Este mês',
                     value: CurrencyFormatter.format(growth.currentAmount),
-                    color: AppColors.expense,
+                    color: context.kuanto.colors.expense,
                   ),
                 ),
                 Expanded(
@@ -711,7 +712,7 @@ class _GrowthCard extends StatelessWidget {
                   child: _MiniStat(
                     label: 'Aumento',
                     value: '+${CurrencyFormatter.format(growth.deltaAmount)}',
-                    color: AppColors.expense,
+                    color: context.kuanto.colors.expense,
                   ),
                 ),
               ],
@@ -720,10 +721,10 @@ class _GrowthCard extends StatelessWidget {
               const SizedBox(height: 12),
               Text(
                 '${percent.toStringAsFixed(0)}% acima do mês anterior',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
-                  color: AppColors.expense,
+                  color: context.kuanto.colors.expense,
                 ),
               ),
             ],
@@ -787,12 +788,12 @@ class _BiggestExpenseCard extends StatelessWidget {
               width: 44,
               height: 44,
               decoration: BoxDecoration(
-                color: AppColors.expense.withOpacity(0.12),
+                color: context.kuanto.colors.expense.withOpacity(0.12),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.local_fire_department_outlined,
-                color: AppColors.expense,
+                color: context.kuanto.colors.expense,
               ),
             ),
             const SizedBox(width: 12),
@@ -829,10 +830,10 @@ class _BiggestExpenseCard extends StatelessWidget {
             const SizedBox(width: 12),
             Text(
               CurrencyFormatter.format(expense.amount),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w800,
-                color: AppColors.expense,
+                color: context.kuanto.colors.expense,
               ),
             ),
           ],
@@ -945,7 +946,7 @@ class _GoalCard extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
-                      color: delta >= 0 ? AppColors.income : AppColors.expense,
+                      color: delta >= 0 ? context.kuanto.colors.income : context.kuanto.colors.expense,
                     ),
                   ),
               ],
@@ -1150,7 +1151,7 @@ class _BalanceChart extends StatelessWidget {
                     getDotPainter: (spot, percent, bar, index) =>
                         FlDotCirclePainter(
                       radius: 3,
-                      color: spot.y >= 0 ? AppColors.income : AppColors.expense,
+                      color: spot.y >= 0 ? context.kuanto.colors.income : context.kuanto.colors.expense,
                       strokeWidth: 1.5,
                       strokeColor: scheme.surface,
                     ),

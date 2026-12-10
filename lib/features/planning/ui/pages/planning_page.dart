@@ -1,18 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import 'package:kuanto_app/core/design_system/design_system.dart';
+import 'package:kuanto_app/core/router/app_router.dart';
 import 'package:kuanto_app/core/theme/app_theme.dart';
 import 'package:kuanto_app/core/utils/formatters.dart';
 import 'package:kuanto_app/features/auth/provider/auth_provider.dart';
 import 'package:kuanto_app/features/categories/utils/category_icons.dart';
 import 'package:kuanto_app/features/credit_cards/provider/credit_cards_provider.dart';
-import 'package:kuanto_app/features/credit_cards/ui/pages/credit_card_detail_page.dart';
-import 'package:kuanto_app/features/credit_cards/ui/pages/credit_card_form_page.dart';
-import 'package:kuanto_app/features/credit_cards/ui/pages/credit_cards_page.dart';
 import 'package:kuanto_app/features/planning/models/planning_models.dart';
 import 'package:kuanto_app/features/planning/provider/planning_provider.dart';
-import 'package:kuanto_app/features/planning/ui/pages/budget_setup_page.dart';
-import 'package:kuanto_app/features/planning/ui/pages/planning_alerts_page.dart';
 import 'package:kuanto_app/features/planning/ui/planning_ui_helpers.dart';
 import 'package:kuanto_app/features/planning/ui/widgets/category_budget_dialog.dart';
 import 'package:kuanto_app/features/planning/ui/widgets/notification_settings_dialog.dart';
@@ -62,7 +60,7 @@ class PlanningPage extends ConsumerWidget {
 
             return ListView(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.only(bottom: 32),
+              padding: const EdgeInsets.only(bottom: 108),
               children: [
                 const _ScopeSelector(),
                 const _PlanMonthSelector(),
@@ -79,11 +77,7 @@ class PlanningPage extends ConsumerWidget {
                   _SectionHeader(
                     title: 'Faturas por Cartão de Crédito',
                     actionLabel: 'Gerenciar Cartões',
-                    onAction: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const CreditCardsPage(),
-                      ),
-                    ),
+                    onAction: () => context.push(RouteNames.creditCards),
                   ),
                   _CardsPlanningSection(month: plan.month),
 
@@ -110,11 +104,7 @@ class PlanningPage extends ConsumerWidget {
   }
 
   static void _openSetup(BuildContext context, BudgetPlan plan) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => BudgetSetupPage(plan: plan),
-      ),
-    );
+    context.push(RouteNames.budgetSetup, extra: plan);
   }
 }
 
@@ -127,14 +117,19 @@ class _AlertsButton extends ConsumerWidget {
 
     return IconButton(
       tooltip: 'Alertas',
-      icon: Badge(
-        isLabelVisible: count > 0,
-        label: Text('$count'),
-        child: const Icon(Icons.notifications_outlined),
+      icon: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          const Icon(Icons.notifications_outlined),
+          if (count > 0)
+            Positioned(
+              right: -6,
+              top: -4,
+              child: KuantoBadge(count: count),
+            ),
+        ],
       ),
-      onPressed: () => Navigator.of(context).push(
-        MaterialPageRoute<void>(builder: (_) => const PlanningAlertsPage()),
-      ),
+      onPressed: () => context.push(RouteNames.planningAlerts),
     );
   }
 }
@@ -147,25 +142,16 @@ class _ScopeSelector extends ConsumerWidget {
     final scope = ref.watch(selectedBudgetScopeProvider);
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-      child: SegmentedButton<BudgetScope>(
-        showSelectedIcon: false,
-        segments: const [
-          ButtonSegment(
-            value: BudgetScope.individual,
-            icon: Icon(Icons.person_outline),
-            label: Text('Individual'),
-          ),
-          ButtonSegment(
-            value: BudgetScope.couple,
-            icon: Icon(Icons.people_outline),
-            label: Text('Casal'),
-          ),
-        ],
-        selected: {scope},
-        onSelectionChanged: (selection) {
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+      child: KuantoToggleGroup(
+        value: scope == BudgetScope.couple
+            ? KuantoScopeMode.couple
+            : KuantoScopeMode.individual,
+        onChanged: (mode) {
           ref.read(selectedBudgetScopeProvider.notifier).state =
-              selection.first;
+              mode == KuantoScopeMode.couple
+                  ? BudgetScope.couple
+                  : BudgetScope.individual;
         },
       ),
     );
@@ -227,11 +213,13 @@ class _AlertsBanner extends ConsumerWidget {
 
     return Card(
       margin: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-      color: AppColors.warning.withOpacity(0.12),
+      color: context.kuanto.colors.warningContainer,
       elevation: 0,
       child: ListTile(
-        leading:
-            const Icon(Icons.warning_amber_rounded, color: AppColors.warning),
+        leading: Icon(
+          Icons.warning_amber_rounded,
+          color: context.kuanto.colors.warning,
+        ),
         title: Text(
           alerts.length == 1
               ? '1 alerta de orçamento'
@@ -242,11 +230,7 @@ class _AlertsBanner extends ConsumerWidget {
           '${latest.categoryName} atingiu ${latest.threshold}% do limite',
         ),
         trailing: TextButton(
-          onPressed: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => const PlanningAlertsPage(),
-            ),
-          ),
+          onPressed: () => context.push(RouteNames.planningAlerts),
           child: const Text('Ver'),
         ),
       ),
@@ -308,12 +292,12 @@ class _BudgetOverviewCard extends ConsumerWidget {
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
                       color: isDark
-                          ? AppColors.primary.withOpacity(0.08)
-                          : AppColors.primary.withOpacity(0.05),
+                          ? context.kuanto.colors.brandPrimary.withOpacity(0.08)
+                          : context.kuanto.colors.brandPrimary.withOpacity(0.05),
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(
                         color:
-                            AppColors.primary.withOpacity(isDark ? 0.22 : 0.15),
+                            context.kuanto.colors.brandPrimary.withOpacity(isDark ? 0.22 : 0.15),
                       ),
                     ),
                     child: Column(
@@ -321,10 +305,10 @@ class _BudgetOverviewCard extends ConsumerWidget {
                       children: [
                         Row(
                           children: [
-                            const Icon(
+                            Icon(
                               Icons.track_changes,
                               size: 14,
-                              color: AppColors.primary,
+                              color: context.kuanto.colors.brandPrimary,
                             ),
                             const SizedBox(width: 5),
                             Text(
@@ -346,10 +330,10 @@ class _BudgetOverviewCard extends ConsumerWidget {
                           alignment: Alignment.centerLeft,
                           child: Text(
                             CurrencyFormatter.format(budget),
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.bold,
-                              color: AppColors.primary,
+                              color: context.kuanto.colors.brandPrimary,
                             ),
                           ),
                         ),
@@ -493,13 +477,13 @@ class _BudgetOverviewCard extends ConsumerWidget {
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               decoration: BoxDecoration(
                 color:
-                    (remaining >= 0 ? AppColors.secondary : AppColors.expense)
+                    (remaining >= 0 ? context.kuanto.colors.income : context.kuanto.colors.expense)
                         .withOpacity(isDark ? 0.14 : 0.08),
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(
                   color: (remaining >= 0
-                          ? AppColors.secondary
-                          : AppColors.expense)
+                          ? context.kuanto.colors.income
+                          : context.kuanto.colors.expense)
                       .withOpacity(isDark ? 0.25 : 0.18),
                 ),
               ),
@@ -514,8 +498,8 @@ class _BudgetOverviewCard extends ConsumerWidget {
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
                       color: remaining >= 0
-                          ? AppColors.secondary
-                          : AppColors.expense,
+                          ? context.kuanto.colors.income
+                          : context.kuanto.colors.expense,
                     ),
                   ),
                   Text(
@@ -524,8 +508,8 @@ class _BudgetOverviewCard extends ConsumerWidget {
                       fontSize: 15,
                       fontWeight: FontWeight.bold,
                       color: remaining >= 0
-                          ? AppColors.secondary
-                          : AppColors.expense,
+                          ? context.kuanto.colors.income
+                          : context.kuanto.colors.expense,
                     ),
                   ),
                 ],
@@ -600,11 +584,7 @@ class _CardsPlanningSection extends ConsumerWidget {
                     ),
                   ),
                   TextButton(
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const CreditCardFormPage(),
-                      ),
-                    ),
+                    onPressed: () => context.push(RouteNames.creditCardForm),
                     child: const Text('Cadastrar'),
                   ),
                 ],
@@ -625,10 +605,9 @@ class _CardsPlanningSection extends ConsumerWidget {
               final item = cardsSummary[index];
               return _MiniCardTile(
                 item: item,
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => CreditCardDetailPage(card: item.card),
-                  ),
+                onTap: () => context.push(
+                  RouteNames.creditCardDetail,
+                  extra: item.card,
                 ),
               );
             },
@@ -814,11 +793,8 @@ class _CategoryProgressList extends ConsumerWidget {
                     ),
                     const SizedBox(height: 8),
                     ElevatedButton.icon(
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => BudgetSetupPage(plan: plan),
-                        ),
-                      ),
+                      onPressed: () =>
+                          context.push(RouteNames.budgetSetup, extra: plan),
                       icon: const Icon(Icons.tune, size: 16),
                       label: const Text('Distribuir Metas nas Categorias'),
                     ),
@@ -936,8 +912,8 @@ class _CategoryProgressTile extends StatelessWidget {
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
                           color: remaining >= 0
-                              ? AppColors.secondary
-                              : AppColors.expense,
+                              ? context.kuanto.colors.income
+                              : context.kuanto.colors.expense,
                         ),
                       ),
                     ],
@@ -983,19 +959,19 @@ class _UnbudgetedExpensesSection extends ConsumerWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Padding(
+            Padding(
               padding: EdgeInsets.fromLTRB(20, 18, 16, 4),
               child: Row(
                 children: [
                   Icon(Icons.warning_amber_rounded,
-                      size: 18, color: AppColors.warning),
+                      size: 18, color: context.kuanto.colors.warning),
                   SizedBox(width: 6),
                   Text(
                     'Gastos fora do planejamento',
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.bold,
-                      color: AppColors.warning,
+                      color: context.kuanto.colors.warning,
                     ),
                   ),
                 ],
@@ -1222,7 +1198,7 @@ class _IncomeModeChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: (isManual ? AppColors.primary : AppColors.secondary)
+        color: (isManual ? context.kuanto.colors.brandPrimary : context.kuanto.colors.income)
             .withOpacity(0.12),
         borderRadius: BorderRadius.circular(20),
       ),
@@ -1231,7 +1207,7 @@ class _IncomeModeChip extends StatelessWidget {
         style: TextStyle(
           fontSize: 11,
           fontWeight: FontWeight.w600,
-          color: isManual ? AppColors.primary : AppColors.secondary,
+          color: isManual ? context.kuanto.colors.brandPrimary : context.kuanto.colors.income,
         ),
       ),
     );

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kuanto_app/core/theme/app_theme.dart';
+import 'package:kuanto_app/core/design_system/design_system.dart';
 import 'package:kuanto_app/core/utils/formatters.dart';
 import 'package:kuanto_app/features/auth/provider/auth_provider.dart';
 
@@ -87,17 +87,17 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                   Text(
                     'Kuanto',
                     textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.headlineLarge?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.primary,
+                    style: context.kuanto.typography.h1.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: context.kuanto.colors.brandPrimary,
                     ),
                   ),
                   const SizedBox(height: 8),
                   Text(
                     'Faça login para continuar',
                     textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                      color: Colors.grey.shade600,
+                    style: context.kuanto.typography.bodyLg.copyWith(
+                      color: context.kuanto.colors.textSecondary,
                     ),
                   ),
                   const SizedBox(height: 40),
@@ -153,24 +153,34 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                       padding: const EdgeInsets.all(12),
                       margin: const EdgeInsets.only(bottom: 16),
                       decoration: BoxDecoration(
-                        color: AppColors.expense.withOpacity(0.1),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: AppColors.expense.withOpacity(0.3)),
+                        color: context.kuanto.colors.expenseContainer,
+                        borderRadius: context.kuanto.radius.mdBorder,
+                        border: Border.all(
+                          color: context.kuanto.colors.expense.withAlpha(80),
+                        ),
                       ),
                       child: Row(
                         children: [
-                          const Icon(Icons.error_outline, color: AppColors.expense, size: 20),
+                          Icon(
+                            Icons.error_outline_rounded,
+                            color: context.kuanto.colors.expense,
+                            size: 20,
+                          ),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
                               authState.error!,
-                              style: const TextStyle(color: AppColors.expense),
+                              style: context.kuanto.typography.bodyMd.copyWith(
+                                color: context.kuanto.colors.expense,
+                              ),
                             ),
                           ),
                           IconButton(
-                            icon: const Icon(Icons.close, size: 18),
-                            onPressed: () => ref.read(authControllerProvider.notifier).clearError(),
-                            color: AppColors.expense,
+                            icon: const Icon(Icons.close_rounded, size: 18),
+                            onPressed: () => ref
+                                .read(authControllerProvider.notifier)
+                                .clearError(),
+                            color: context.kuanto.colors.expense,
                           ),
                         ],
                       ),
@@ -195,13 +205,13 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                   // Guest login button
                   OutlinedButton.icon(
                     onPressed: _isLoading || authState.isLoading ? null : _guestLogin,
-                    icon: const Icon(Icons.person_outline),
+                    icon: const Icon(Icons.person_outline_rounded),
                     label: const Text('Entrar sem conta'),
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 16),
-                      side: BorderSide(color: AppColors.primary),
+                      side: BorderSide(color: context.kuanto.colors.brandPrimary),
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: context.kuanto.radius.mdBorder,
                       ),
                     ),
                   ),

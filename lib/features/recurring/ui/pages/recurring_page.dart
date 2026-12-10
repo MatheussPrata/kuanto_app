@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import 'package:kuanto_app/core/router/app_router.dart';
 import 'package:kuanto_app/core/sync/sync_provider.dart';
-import 'package:kuanto_app/core/theme/app_theme.dart';
+import 'package:kuanto_app/core/design_system/design_system.dart';
 import 'package:kuanto_app/core/utils/formatters.dart';
 import 'package:kuanto_app/features/recurring/models/recurring_models.dart';
 import 'package:kuanto_app/features/recurring/provider/recurring_provider.dart';
@@ -147,7 +147,7 @@ class _RecurringTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isExpense = item.type == 'expense';
-    final color = isExpense ? AppColors.expense : AppColors.income;
+    final color = isExpense ? context.kuanto.colors.expense : context.kuanto.colors.income;
     final sign = isExpense ? '-' : '+';
 
     final subtitle = [

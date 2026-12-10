@@ -5,7 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:kuanto_app/core/database/app_database.dart' as db;
-import 'package:kuanto_app/core/theme/app_theme.dart';
+import 'package:kuanto_app/core/design_system/design_system.dart';
 import 'package:kuanto_app/features/home_widgets/models/home_widget_models.dart';
 import 'package:kuanto_app/features/home_widgets/services/home_widget_payload_builder.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -247,7 +247,7 @@ class HomeWidgetService {
       return (themeMode: themeMode, primaryColor: primaryColor);
     }
     var resolvedMode = themeMode ?? ThemeMode.system;
-    var resolvedColor = primaryColor ?? AppColors.primary;
+    var resolvedColor = primaryColor ?? KuantoColorTokens.defaultLightMint;
     try {
       final prefs = await SharedPreferences.getInstance();
       if (themeMode == null) {

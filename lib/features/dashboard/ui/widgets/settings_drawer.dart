@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:kuanto_app/core/router/app_router.dart';
 import 'package:kuanto_app/core/app_info.dart';
 import 'package:kuanto_app/core/sync/sync_provider.dart';
+import 'package:kuanto_app/core/design_system/design_system.dart';
 import 'package:kuanto_app/core/theme/app_theme.dart';
 import 'package:kuanto_app/features/auth/provider/auth_provider.dart';
 import 'package:kuanto_app/features/auth/provider/biometric_provider.dart';
@@ -51,7 +52,7 @@ class SettingsDrawer extends ConsumerWidget {
             Card(
               child: ListTile(
                 leading: CircleAvatar(
-                  backgroundColor: AppColors.primary,
+                  backgroundColor: context.kuanto.colors.brandPrimary,
                   child: Text(
                     user?.username.substring(0, 1).toUpperCase() ?? 'U',
                     style: const TextStyle(
@@ -405,9 +406,9 @@ class SettingsDrawer extends ConsumerWidget {
                   ),
                   const Divider(height: 1),
                   ListTile(
-                    leading: const Icon(Icons.logout, color: AppColors.primary),
-                    title: const Text('Sair',
-                        style: TextStyle(color: AppColors.primary)),
+                    leading: Icon(Icons.logout, color: context.kuanto.colors.brandPrimary),
+                    title: Text('Sair',
+                        style: TextStyle(color: context.kuanto.colors.brandPrimary)),
                     onTap: () async {
                       await ref.read(authControllerProvider.notifier).logout();
                       ref.read(bottomNavIndexProvider.notifier).state =

@@ -4,7 +4,7 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:kuanto_app/core/theme/app_theme.dart';
+import 'package:kuanto_app/core/design_system/design_system.dart';
 import 'package:kuanto_app/core/utils/formatters.dart';
 import 'package:kuanto_app/features/auth/provider/auth_provider.dart';
 import 'package:kuanto_app/features/categories/models/category_models.dart' as cat;
@@ -100,19 +100,19 @@ class _ImportStatementPageState extends ConsumerState<ImportStatementPage> {
         children: [
           Card(
             elevation: 0,
-            color: AppColors.primary.withAlpha(18),
+            color: context.kuanto.colors.brandPrimary.withAlpha(18),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(16),
-              side: BorderSide(color: AppColors.primary.withAlpha(60)),
+              side: BorderSide(color: context.kuanto.colors.brandPrimary.withAlpha(60)),
             ),
             child: Padding(
               padding: const EdgeInsets.all(24),
               child: Column(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.upload_file,
                     size: 64,
-                    color: AppColors.primary,
+                    color: context.kuanto.colors.brandPrimary,
                   ),
                   const SizedBox(height: 16),
                   const Text(
@@ -187,7 +187,7 @@ class _ImportStatementPageState extends ConsumerState<ImportStatementPage> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.check_circle, size: 14, color: AppColors.primary),
+          Icon(Icons.check_circle, size: 14, color: context.kuanto.colors.brandPrimary),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
@@ -264,9 +264,9 @@ class _ImportStatementPageState extends ConsumerState<ImportStatementPage> {
           const SizedBox(height: 12),
           Row(
             children: [
-              _summaryChip('Lidas', summary.totalRead, AppColors.primary),
+              _summaryChip('Lidas', summary.totalRead, context.kuanto.colors.brandPrimary),
               const SizedBox(width: 8),
-              _summaryChip('Novas', summary.newCount, AppColors.income),
+              _summaryChip('Novas', summary.newCount, context.kuanto.colors.income),
               const SizedBox(width: 8),
               _summaryChip(
                 'Ignoradas',
@@ -277,7 +277,7 @@ class _ImportStatementPageState extends ConsumerState<ImportStatementPage> {
               _summaryChip(
                 'Parceladas',
                 summary.installmentCount,
-                AppColors.expense,
+                context.kuanto.colors.expense,
               ),
             ],
           ),
@@ -577,7 +577,7 @@ class _ImportItemTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isInstallment = _isInstallment(transaction);
-    final color = transaction.isExpense ? AppColors.expense : AppColors.income;
+    final color = transaction.isExpense ? context.kuanto.colors.expense : context.kuanto.colors.income;
 
     return Opacity(
       opacity: transaction.isDuplicate ? 0.55 : 1.0,
@@ -683,14 +683,14 @@ class _ImportItemTile extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             decoration: BoxDecoration(
-              color: AppColors.primary.withAlpha(24),
+              color: KuantoColorTokens.light().brandPrimary.withAlpha(24),
               borderRadius: BorderRadius.circular(12),
             ),
             child: Text(
               label,
               style: TextStyle(
                 fontSize: 11,
-                color: AppColors.primary,
+                color: KuantoColorTokens.light().brandPrimary,
                 fontWeight: FontWeight.w600,
               ),
             ),

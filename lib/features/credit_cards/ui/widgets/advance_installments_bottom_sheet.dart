@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kuanto_app/core/database/app_database.dart' as db;
-import 'package:kuanto_app/core/theme/app_theme.dart';
+import 'package:kuanto_app/core/design_system/design_system.dart';
 import 'package:kuanto_app/core/utils/formatters.dart';
 import 'package:kuanto_app/features/credit_cards/models/credit_card_model.dart';
 import 'package:kuanto_app/features/credit_cards/provider/credit_cards_provider.dart';
@@ -180,9 +180,9 @@ class _AdvanceInstallmentsBottomSheetState
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: AppColors.expense.withOpacity(0.08),
+                    color: context.kuanto.colors.expense.withOpacity(0.08),
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: AppColors.expense.withOpacity(0.3)),
+                    border: Border.all(color: context.kuanto.colors.expense.withOpacity(0.3)),
                   ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -193,10 +193,10 @@ class _AdvanceInstallmentsBottomSheetState
                       ),
                       Text(
                         CurrencyFormatter.format(_previewTotal),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
-                          color: AppColors.expense,
+                          color: context.kuanto.colors.expense,
                         ),
                       ),
                     ],
