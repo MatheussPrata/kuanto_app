@@ -2,6 +2,10 @@
 class ApiEndpoints {
   static const String baseUrl = 'https://pratadev.duckdns.org/api';
 
+  /// Servidor MCP (conexao com clientes de IA) e pagina de login oficial.
+  static const String mcpUrl = 'https://pratadev.duckdns.org/mcp';
+  static const String loginUrl = 'https://pratadev.duckdns.org/login';
+
   // Auth endpoints
   static const String authRegister = '/auth/register';
   static const String authLogin = '/auth/login';

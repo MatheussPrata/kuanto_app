@@ -30,6 +30,7 @@ import 'package:kuanto_app/features/receipts/ui/pages/receipt_scanner_page.dart'
 import 'package:kuanto_app/features/recurring/ui/pages/recurring_form_page.dart';
 import 'package:kuanto_app/features/recurring/ui/pages/recurring_page.dart';
 import 'package:kuanto_app/features/settings/ui/pages/backup_page.dart';
+import 'package:kuanto_app/features/settings/ui/pages/mcp_connect_page.dart';
 import 'package:kuanto_app/features/settings/ui/pages/notification_settings_page.dart';
 import 'package:kuanto_app/features/sharing/ui/pages/sharing_page.dart';
 import 'package:kuanto_app/features/imports/ui/pages/import_statement_page.dart';
@@ -59,6 +60,7 @@ class RouteNames {
   static const String vaults = '/vaults';
   static const String notificationSettings = '/settings/notifications';
   static const String backup = '/settings/backup';
+  static const String mcpConnect = '/settings/mcp';
   static const String widgetsSettings = '/settings/widgets';
   static const String receiptScanner = '/receipt/scanner';
   static const String receiptReview = '/receipt/review';
@@ -255,6 +257,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: RouteNames.backup,
         builder: (context, state) => const BackupPage(),
+      ),
+      GoRoute(
+        path: RouteNames.mcpConnect,
+        builder: (context, state) => const McpConnectPage(),
       ),
       GoRoute(
         path: RouteNames.widgetsSettings,
