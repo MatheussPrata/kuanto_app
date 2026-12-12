@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:drift/drift.dart'
     show BooleanExpressionOperators, OrderingTerm, Value, countAll;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
 import 'package:kuanto_app/core/api/dio_client.dart';
@@ -76,6 +77,29 @@ class SyncService {
 
   /// Evita dois envios simultaneos (varias telas pedem sync ao mesmo tempo).
   Future<SyncOutcome>? _runningPush;
+
+  /// Evita dois pulls simultaneos (abertura + evento SSE + resumed).
+  Future<SyncOutcome>? _runningPull;
+
+  String _cursorKey(String userId) => 'sync_last_pull_$userId';
+
+  Future<String?> _readCursor(String userId) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final value = prefs.getString(_cursorKey(userId));
+      return (value != null && value.isNotEmpty) ? value : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _saveCursor(String userId, String? serverTime) async {
+    if (serverTime == null || serverTime.isEmpty) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_cursorKey(userId), serverTime);
+    } catch (_) {}
+  }
 
   // ------------------------------------------------------------------ status
 
@@ -490,6 +514,34 @@ class SyncService {
 
   // -------------------------------------------------------------------- pull
 
+  /// Baixa apenas as alteracoes novas do servidor desde o ultimo cursor
+  /// (`serverTime`) salvo para o utilizador atual.
+  ///
+  /// Na primeira execucao sem cursor salvo, faz um pull completo com merge
+  /// seguro (respeitando registos locais `isSynced == false` e tombstones) e
+  /// grava o `serverTime` para os proximos deltas serem instantaneos.
+  Future<SyncOutcome> pullDelta() {
+    final running = _runningPull;
+    if (running != null) return running;
+
+    final future = _pullDeltaOnce();
+    _runningPull = future;
+    return future.whenComplete(() => _runningPull = null);
+  }
+
+  Future<SyncOutcome> _pullDeltaOnce() async {
+    if (await isGuestMode()) {
+      return const SyncOutcome(
+        skipped: true,
+        message: 'Modo convidado: os dados ficam apenas no aparelho.',
+      );
+    }
+
+    final userId = await currentUserId();
+    final since = await _readCursor(userId);
+    return _pullFromServer(userId: userId, since: since);
+  }
+
   /// Baixa os dados do utilizador a partir do servidor.
   ///
   /// [onlyIfEmpty] evita sobrepor dados locais quando o aparelho ja tem
@@ -510,9 +562,21 @@ class SyncService {
       }
     }
 
+    final userId = await currentUserId();
+    return _pullFromServer(userId: userId);
+  }
+
+  Future<SyncOutcome> _pullFromServer({
+    required String userId,
+    String? since,
+  }) async {
     Map<String, dynamic> data;
     try {
-      final response = await _dioClient.dio.get(ApiEndpoints.sync);
+      final response = await _dioClient.dio.get(
+        ApiEndpoints.sync,
+        queryParameters:
+            (since != null && since.isNotEmpty) ? {'since': since} : null,
+      );
       final body = response.data;
       final raw = body is Map ? body['data'] : null;
       if (raw is! Map) {
@@ -523,7 +587,6 @@ class SyncService {
       return const SyncOutcome(offline: true);
     }
 
-    final userId = await currentUserId();
     final tombstones = await _db.select(_db.pendingDeletions).get();
     final blocked = <String>{
       for (final t in tombstones) '${t.entityType}:${t.remoteId}'
@@ -543,8 +606,11 @@ class SyncService {
     pulled += await _restoreGoals(data['goals'], blocked);
     pulled += await _restoreAppSettings(data['appSettings'], blocked);
     pulled += await _restoreBudgetAlerts(data['budgetAlerts'], blocked);
+    pulled += await _applyRemoteDeletions(data['deletions']);
 
-    // Num aparelho novo os lembretes tem de ser reagendados localmente.
+    await _saveCursor(userId, data['serverTime']?.toString());
+
+    // Num aparelho novo ou apos novos lancamentos os lembretes sao reagendados.
     if (pulled > 0) await _rescheduleRestoredReminders();
 
     return SyncOutcome(pulled: pulled);
@@ -567,23 +633,37 @@ class SyncService {
       final name = json['name']?.toString() ?? '';
       if (name.isEmpty) continue;
 
+      final color =
+          (json['color'] is num) ? (json['color'] as num).toInt() : 0;
+      final icon = json['icon']?.toString() ?? 'category';
+      final isDefault = json['isDefault'] as bool? ?? false;
+      final isExpenseDefault = json['isExpenseDefault'] as bool? ?? true;
+      final sortOrder =
+          (json['sortOrder'] is num) ? (json['sortOrder'] as num).toInt() : 0;
+
       final existing = local[id];
       // Categorias locais pendentes de envio sao mais recentes.
-      if (existing != null && !existing.isSynced) continue;
+      if (existing != null) {
+        if (!existing.isSynced) continue;
+        if (existing.name == name &&
+            existing.color == color &&
+            existing.icon == icon &&
+            existing.isDefault == isDefault &&
+            existing.isExpenseDefault == isExpenseDefault &&
+            existing.sortOrder == sortOrder) {
+          continue;
+        }
+      }
 
       await _db.into(_db.categories).insertOnConflictUpdate(
             db.CategoriesCompanion(
               id: Value(id),
               name: Value(name),
-              color: Value(
-                  (json['color'] is num) ? (json['color'] as num).toInt() : 0),
-              icon: Value(json['icon']?.toString() ?? 'category'),
-              isDefault: Value(json['isDefault'] as bool? ?? false),
-              isExpenseDefault:
-                  Value(json['isExpenseDefault'] as bool? ?? true),
-              sortOrder: Value((json['sortOrder'] is num)
-                  ? (json['sortOrder'] as num).toInt()
-                  : 0),
+              color: Value(color),
+              icon: Value(icon),
+              isDefault: Value(isDefault),
+              isExpenseDefault: Value(isExpenseDefault),
+              sortOrder: Value(sortOrder),
               isSynced: const Value(true),
             ),
           );
@@ -607,17 +687,26 @@ class SyncService {
       if (id == null || id.isEmpty || categoryId == null) continue;
       if (blocked.contains('subcategory:$id')) continue;
 
+      final subName = json['name']?.toString() ?? '';
+      final subSortOrder =
+          (json['sortOrder'] is num) ? (json['sortOrder'] as num).toInt() : 0;
+
       final existing = local[id];
-      if (existing != null && !existing.isSynced) continue;
+      if (existing != null) {
+        if (!existing.isSynced) continue;
+        if (existing.categoryId == categoryId &&
+            existing.name == subName &&
+            existing.sortOrder == subSortOrder) {
+          continue;
+        }
+      }
 
       await _db.into(_db.subcategories).insertOnConflictUpdate(
             db.SubcategoriesCompanion(
               id: Value(id),
               categoryId: Value(categoryId),
-              name: Value(json['name']?.toString() ?? ''),
-              sortOrder: Value((json['sortOrder'] is num)
-                  ? (json['sortOrder'] as num).toInt()
-                  : 0),
+              name: Value(subName),
+              sortOrder: Value(subSortOrder),
               isSynced: const Value(true),
             ),
           );
@@ -641,28 +730,48 @@ class SyncService {
       if (blocked.contains('credit_card:$id') ||
           blocked.contains('creditCard:$id')) continue;
 
+      final cardName = json['name']?.toString() ?? '';
+      final cardColor =
+          (json['color'] is num) ? (json['color'] as num).toInt() : 0;
+      final lastFour = json['lastFourDigits']?.toString() ?? '';
+      final brand = json['brand']?.toString() ?? '';
+      final limitAmount = _toDouble(json['limitAmount']);
+      final closingDay =
+          (json['closingDay'] is num) ? (json['closingDay'] as num).toInt() : 1;
+      final dueDay =
+          (json['dueDay'] is num) ? (json['dueDay'] as num).toInt() : 1;
+      final isActive = json['isActive'] as bool? ?? true;
+      final sortOrder =
+          (json['sortOrder'] is num) ? (json['sortOrder'] as num).toInt() : 0;
+
       final existing = local[id];
-      if (existing != null && !existing.isSynced) continue;
+      if (existing != null) {
+        if (!existing.isSynced) continue;
+        if (existing.name == cardName &&
+            existing.color == cardColor &&
+            existing.lastFourDigits == lastFour &&
+            existing.brand == brand &&
+            existing.limitAmount == limitAmount &&
+            existing.closingDay == closingDay &&
+            existing.dueDay == dueDay &&
+            existing.isActive == isActive &&
+            existing.sortOrder == sortOrder) {
+          continue;
+        }
+      }
 
       await _db.into(_db.creditCards).insertOnConflictUpdate(
             db.CreditCardsCompanion(
               id: Value(id),
-              name: Value(json['name']?.toString() ?? ''),
-              color: Value(
-                  (json['color'] is num) ? (json['color'] as num).toInt() : 0),
-              lastFourDigits: Value(json['lastFourDigits']?.toString() ?? ''),
-              brand: Value(json['brand']?.toString() ?? ''),
-              limitAmount: Value(_toDouble(json['limitAmount'])),
-              closingDay: Value((json['closingDay'] is num)
-                  ? (json['closingDay'] as num).toInt()
-                  : 1),
-              dueDay: Value((json['dueDay'] is num)
-                  ? (json['dueDay'] as num).toInt()
-                  : 1),
-              isActive: Value(json['isActive'] ?? true),
-              sortOrder: Value((json['sortOrder'] is num)
-                  ? (json['sortOrder'] as num).toInt()
-                  : 0),
+              name: Value(cardName),
+              color: Value(cardColor),
+              lastFourDigits: Value(lastFour),
+              brand: Value(brand),
+              limitAmount: Value(limitAmount),
+              closingDay: Value(closingDay),
+              dueDay: Value(dueDay),
+              isActive: Value(isActive),
+              sortOrder: Value(sortOrder),
               isSynced: const Value(true),
             ),
           );
@@ -1091,13 +1200,17 @@ class SyncService {
         continue;
       }
 
+      final settingValue = json['value']?.toString() ?? '';
       final existing = local[key];
-      if (existing != null && !existing.isSynced) continue;
+      if (existing != null) {
+        if (!existing.isSynced) continue;
+        if (existing.value == settingValue) continue;
+      }
 
       await _db.into(_db.appSettings).insertOnConflictUpdate(
             db.AppSettingsCompanion(
               key: Value(key),
-              value: Value(json['value']?.toString() ?? ''),
+              value: Value(settingValue),
               isSynced: const Value(true),
             ),
           );
@@ -1149,6 +1262,80 @@ class SyncService {
             ),
           );
       count++;
+    }
+    return count;
+  }
+
+  /// Aplica localmente as exclusoes propagadas pelo servidor no delta sync.
+  ///
+  /// Remove apenas registos ja sincronizados (`isSynced == true`) para nunca
+  /// descartar alteracoes locais ainda pendentes de envio.
+  Future<int> _applyRemoteDeletions(dynamic raw) async {
+    if (raw is! List || raw.isEmpty) return 0;
+    var count = 0;
+    for (final item in raw) {
+      if (item is! Map) continue;
+      final type = item['type']?.toString();
+      final id = item['id']?.toString();
+      if (type == null || id == null || id.isEmpty) continue;
+
+      var deleted = 0;
+      switch (type) {
+        case 'transaction':
+          deleted = await (_db.delete(_db.transactions)
+                ..where((t) => t.id.equals(id) & t.isSynced.equals(true)))
+              .go();
+        case 'recurring':
+          deleted = await (_db.delete(_db.recurringTransactions)
+                ..where((r) => r.id.equals(id) & r.isSynced.equals(true)))
+              .go();
+        case 'category':
+          deleted = await (_db.delete(_db.categories)
+                ..where((c) => c.id.equals(id) & c.isSynced.equals(true)))
+              .go();
+        case 'subcategory':
+          deleted = await (_db.delete(_db.subcategories)
+                ..where((s) => s.id.equals(id) & s.isSynced.equals(true)))
+              .go();
+        case 'tag':
+          deleted = await (_db.delete(_db.tags)
+                ..where((t) => t.id.equals(id) & t.isSynced.equals(true)))
+              .go();
+        case 'credit_card':
+        case 'creditCard':
+          deleted = await (_db.delete(_db.creditCards)
+                ..where((c) => c.id.equals(id) & c.isSynced.equals(true)))
+              .go();
+        case 'receipt':
+          deleted = await (_db.delete(_db.receipts)
+                ..where((r) => r.id.equals(id) & r.isSynced.equals(true)))
+              .go();
+          if (deleted > 0) {
+            await (_db.delete(_db.receiptItems)
+                  ..where((i) => i.receiptId.equals(id)))
+                .go();
+            await (_db.update(_db.transactions)
+                  ..where((t) => t.receiptId.equals(id)))
+                .write(const db.TransactionsCompanion(receiptId: Value(null)));
+          }
+        case 'goal':
+          deleted = await (_db.delete(_db.goals)
+                ..where((g) => g.id.equals(id) & g.isSynced.equals(true)))
+              .go();
+        case 'app_setting':
+        case 'appSetting':
+          deleted = await (_db.delete(_db.appSettings)
+                ..where((s) => s.key.equals(id) & s.isSynced.equals(true)))
+              .go();
+        case 'budget_alert':
+        case 'budgetAlert':
+          deleted = await (_db.delete(_db.budgetAlerts)
+                ..where((a) => a.id.equals(id) & a.isSynced.equals(true)))
+              .go();
+        default:
+          continue;
+      }
+      if (deleted > 0) count++;
     }
     return count;
   }

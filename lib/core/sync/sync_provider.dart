@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:kuanto_app/core/sync/sync_events_client.dart';
 import 'package:kuanto_app/core/sync/sync_service.dart';
 import 'package:kuanto_app/features/categories/provider/categories_provider.dart';
 import 'package:kuanto_app/features/credit_cards/provider/credit_cards_provider.dart';
@@ -14,6 +15,12 @@ import 'package:kuanto_app/features/sharing/provider/sharing_provider.dart';
 import 'package:kuanto_app/features/transactions/provider/transactions_provider.dart';
 
 final syncServiceProvider = Provider<SyncService>((ref) => SyncService());
+
+final syncEventsClientProvider = Provider<SyncEventsClient>((ref) {
+  final client = SyncEventsClient();
+  ref.onDispose(client.dispose);
+  return client;
+});
 
 /// Estado observável da sincronização na nuvem para feedback discreto na UI.
 enum SyncConnectionState { idle, syncing, synced, offline, error }
@@ -47,11 +54,12 @@ final syncStatusProvider = StateProvider<SyncStatusState>(
   (ref) => const SyncStatusState(),
 );
 
-/// Sincronizacao automatica disparada ao abrir a app.
+/// Sincronizacao automatica disparada ao abrir a app (offline-first).
 ///
 /// 1. envia o que ficou pendente de sessoes anteriores;
-/// 2. restaura o que o servidor tem quando o aparelho esta vazio;
-/// 3. atualiza [syncStatusProvider] para exibir status real (syncing/synced/offline/error).
+/// 2. baixa em delta (`?since=`) novidades do servidor (ex.: lancamentos via MCP);
+/// 3. invalida providers somente se algo realmente chegou (`pulled > 0`);
+/// 4. atualiza [syncStatusProvider] para exibir status real (syncing/synced/offline/error).
 Future<SyncOutcome> runStartupSync(WidgetRef ref) async {
   ref.read(syncStatusProvider.notifier).state = ref
       .read(syncStatusProvider)
@@ -61,18 +69,18 @@ Future<SyncOutcome> runStartupSync(WidgetRef ref) async {
     final service = ref.read(syncServiceProvider);
 
     final pushed = await service.push();
-    final restored = await service.restore(onlyIfEmpty: true);
+    final pulled = await service.pullDelta();
 
-    if (restored.hasChanges) {
+    if (pulled.pulled > 0) {
       invalidateSyncedData(ref);
     }
 
     final outcome = SyncOutcome(
       pushed: pushed.pushed,
-      pulled: restored.pulled,
+      pulled: pulled.pulled,
       failed: pushed.failed,
-      offline: restored.offline && pushed.offline,
-      message: restored.message,
+      offline: pulled.offline && pushed.offline,
+      message: pulled.message,
     );
 
     if (outcome.offline) {
@@ -105,6 +113,37 @@ Future<SyncOutcome> runStartupSync(WidgetRef ref) async {
           message: 'Erro ao sincronizar: $e',
         );
     rethrow;
+  }
+}
+
+/// Pull incremental leve disparado por evento SSE em tempo real ou retorno ao
+/// foreground (`resumed`). Invalida a UI somente quando `pulled > 0`.
+Future<SyncOutcome> runDeltaSync(WidgetRef ref) async {
+  try {
+    final service = ref.read(syncServiceProvider);
+    final pulled = await service.pullDelta();
+
+    if (pulled.pulled > 0) {
+      invalidateSyncedData(ref);
+    }
+
+    if (pulled.offline) {
+      ref.read(syncStatusProvider.notifier).state = ref
+          .read(syncStatusProvider)
+          .copyWith(
+            status: SyncConnectionState.offline,
+            message: 'Modo offline — dados salvos localmente',
+          );
+    } else if (!pulled.skipped) {
+      ref.read(syncStatusProvider.notifier).state = SyncStatusState(
+        status: SyncConnectionState.synced,
+        lastSyncedAt: DateTime.now(),
+      );
+    }
+
+    return pulled;
+  } catch (_) {
+    return const SyncOutcome(offline: true);
   }
 }
 

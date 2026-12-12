@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,6 +11,7 @@ import 'package:kuanto_app/core/design_system/design_system.dart';
 import 'package:kuanto_app/core/notifications/notification_permission_service.dart';
 import 'package:kuanto_app/core/notifications/notification_permissions_provider.dart';
 import 'package:kuanto_app/core/router/app_router.dart';
+import 'package:kuanto_app/core/sync/sync_events_client.dart';
 import 'package:kuanto_app/core/sync/sync_provider.dart';
 import 'package:kuanto_app/features/capture_notifications/models/captured_transaction_model.dart';
 import 'package:kuanto_app/features/capture_notifications/provider/captured_transactions_provider.dart';
@@ -82,24 +84,34 @@ class _LazyIndexedStackState extends State<_LazyIndexedStack> {
   }
 }
 
-class _MainShellPageState extends ConsumerState<MainShellPage> {
+class _MainShellPageState extends ConsumerState<MainShellPage>
+    with WidgetsBindingObserver {
   StreamSubscription<WidgetLaunchAction>? _widgetActionSub;
   StreamSubscription<SharedContentPayload>? _sharedContentSub;
   StreamSubscription<ParsedBankNotification>? _bankNotificationSub;
+  StreamSubscription<SyncRemoteEvent>? _syncEventsSub;
+  StreamSubscription<List<ConnectivityResult>>? _connectivitySub;
+  Timer? _sseDebounce;
+  DateTime? _lastResumePull;
+  bool _wasOffline = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _widgetActionSub =
         HomeWidgetService.instance.actions.listen(_handleWidgetAction);
     _listenSharedContent();
     _listenBankNotifications();
+    _listenConnectivity();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(_consumeInitialWidgetAction());
       // Deixa a UI ler o banco local primeiro (offline-first).
-      // O sync roda logo depois, sem competir com o 1o frame.
-      Future<void>.delayed(const Duration(milliseconds: 900), () {
-        if (mounted) _initializeNotificationsAndSync();
+      // Logo apos o 1o frame, dispara sync incremental + SSE em paralelo.
+      Future<void>.delayed(const Duration(milliseconds: 200), () {
+        if (!mounted) return;
+        _startRealtimeSync();
+        unawaited(_initializeNotificationsAndSync());
       });
       // Consome eventual comprovante compartilhado no cold start.
       unawaited(_consumeInitialSharedContent());
@@ -110,10 +122,83 @@ class _MainShellPageState extends ConsumerState<MainShellPage> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _sseDebounce?.cancel();
+    unawaited(_syncEventsSub?.cancel());
+    unawaited(_connectivitySub?.cancel());
+    ref.read(syncEventsClientProvider).stop();
     unawaited(_widgetActionSub?.cancel());
     unawaited(_sharedContentSub?.cancel());
     unawaited(_bankNotificationSub?.cancel());
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (!mounted) return;
+    if (state == AppLifecycleState.resumed) {
+      final now = DateTime.now();
+      final shouldPull = _lastResumePull == null ||
+          now.difference(_lastResumePull!) >= const Duration(seconds: 3);
+      if (shouldPull) {
+        _lastResumePull = now;
+        unawaited(_onAppResumed());
+      }
+      ref.read(syncEventsClientProvider).start();
+    } else if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      ref.read(syncEventsClientProvider).stop();
+    }
+  }
+
+  void _startRealtimeSync() {
+    final client = ref.read(syncEventsClientProvider);
+    _syncEventsSub ??= client.events.listen((event) {
+      if (!mounted || !event.isDataChanged) return;
+      _sseDebounce?.cancel();
+      _sseDebounce = Timer(const Duration(milliseconds: 300), () {
+        if (mounted) {
+          unawaited(runDeltaSync(ref));
+        }
+      });
+    });
+    client.start();
+  }
+
+  void _listenConnectivity() {
+    try {
+      _connectivitySub =
+          Connectivity().onConnectivityChanged.listen((results) {
+        if (!mounted) return;
+        final isOffline = results.isEmpty ||
+            results.every((r) => r == ConnectivityResult.none);
+        if (isOffline) {
+          _wasOffline = true;
+        } else if (_wasOffline) {
+          _wasOffline = false;
+          unawaited(_onConnectivityRestored());
+        }
+      });
+    } catch (_) {
+      // Fallback silencioso em ambientes de teste sem plugin de conectividade.
+    }
+  }
+
+  Future<void> _onAppResumed() async {
+    try {
+      await runDeltaSync(ref);
+      await runSharingSync(ref);
+    } catch (_) {}
+  }
+
+  Future<void> _onConnectivityRestored() async {
+    try {
+      await runStartupSync(ref);
+      await runSharingSync(ref);
+      if (mounted) {
+        ref.read(syncEventsClientProvider).start();
+      }
+    } catch (_) {}
   }
 
   Future<void> _consumeInitialWidgetAction() async {

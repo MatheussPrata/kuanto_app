@@ -247,6 +247,22 @@ class SettingsDrawer extends ConsumerWidget {
             ),
             const SizedBox(height: 16),
 
+            // Seção Inteligência artificial
+            const Text('Inteligência artificial',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.smart_toy_outlined),
+                title: const Text('Conectar IA (MCP)'),
+                subtitle: const Text(
+                    'Usar seus dados no Antigravity, Claude e outros'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => context.push(RouteNames.mcpConnect),
+              ),
+            ),
+            const SizedBox(height: 16),
+
             // Seção Dados
             const Text('Dados',
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),

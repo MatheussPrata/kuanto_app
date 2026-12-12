@@ -2,6 +2,10 @@
 class ApiEndpoints {
   static const String baseUrl = 'https://pratadev.duckdns.org/api';
 
+  /// Servidor MCP (conexao com clientes de IA) e pagina de login oficial.
+  static const String mcpUrl = 'https://pratadev.duckdns.org/mcp';
+  static const String loginUrl = 'https://pratadev.duckdns.org/login';
+
   // Auth endpoints
   static const String authRegister = '/auth/register';
   static const String authLogin = '/auth/login';
@@ -17,11 +21,12 @@ class ApiEndpoints {
   static const String live = '/live';
 
   // Sync endpoints
-  /// POST envia os dados pendentes; GET restaura os dados do utilizador.
+  /// POST envia os dados pendentes; GET restaura/puxa delta dos dados do utilizador.
   static const String sync = '/sync';
   static const String syncDeletions = '/sync/deletions';
   static const String syncStatus = '/sync/status';
   static const String syncPartner = '/sync/partner';
+  static const String syncEvents = '/sync/events';
 
   // Partner connections (sharing between two devices/accounts)
   static const String connections = '/connections';
