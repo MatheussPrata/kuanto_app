@@ -178,17 +178,36 @@ class TransactionsRepository {
     );
 
     final groupId = base.installmentGroupId ?? _uuid.v4();
-    final perInstallment = _roundToCents(base.amount / totalInstallments);
+    final amounts = _splitIntoInstallments(base.amount, totalInstallments);
     final created = <Transaction>[];
+
+    int? closingDay;
+    if (base.creditCardId != null && base.creditCardId!.isNotEmpty) {
+      final cardRow = await (_db.select(_db.creditCards)
+            ..where((c) => c.id.equals(base.creditCardId!)))
+          .getSingleOrNull();
+      if (cardRow != null) closingDay = cardRow.closingDay;
+    }
 
     for (var i = 1; i <= totalInstallments; i++) {
       final offset = i - currentInstallment;
-      final installmentDate = _addMonths(baseDate, offset);
+      final DateTime installmentDate;
+      if (closingDay != null && offset >= 0) {
+        // Keep future installments aligned to the card's invoice cycles,
+        // exactly like createTransaction does for the first installment.
+        installmentDate = CreditCardCycleHelper.installmentDateForCycle(
+          baseDate: baseDate,
+          installmentIndex: offset,
+          closingDay: closingDay,
+        );
+      } else {
+        installmentDate = _addMonths(baseDate, offset);
+      }
       final isPaid = i <= currentInstallment;
 
       final installment = base.copyWith(
         id: _uuid.v4(),
-        amount: perInstallment,
+        amount: amounts[i - 1],
         description: base.description,
         date: installmentDate,
         isInstallment: true,
@@ -215,8 +234,8 @@ class TransactionsRepository {
 
     if (transaction.isInstallment && transaction.totalInstallments > 1) {
       final groupId = transaction.installmentGroupId ?? _uuid.v4();
-      final perInstallment =
-          _roundToCents(transaction.amount / transaction.totalInstallments);
+      final amounts =
+          _splitIntoInstallments(transaction.amount, transaction.totalInstallments);
 
       int? closingDay;
       if (transaction.creditCardId != null &&
@@ -241,7 +260,7 @@ class TransactionsRepository {
 
         final installment = transaction.copyWith(
           id: _uuid.v4(),
-          amount: perInstallment,
+          amount: amounts[i - 1],
           description:
               '${transaction.description} ($i/${transaction.totalInstallments})',
           date: installmentDate,
@@ -553,12 +572,43 @@ class TransactionsRepository {
 
   double _roundToCents(double value) => (value * 100).roundToDouble() / 100;
 
+  /// Splits [total] into [n] amounts that sum exactly to the total.
+  ///
+  /// Computed in integer cents; the remainder cents are added to the first
+  /// installment (e.g. 100.00 / 3 -> 33.34, 33.33, 33.33).
+  List<double> _splitIntoInstallments(double total, int n) {
+    assert(n > 0, 'installment count must be positive');
+    if (n == 1) return [_roundToCents(total)];
+    final totalCents = (total * 100).round();
+    final baseCents = totalCents ~/ n;
+    final remainder = totalCents % n;
+    return [
+      for (var i = 0; i < n; i++)
+        (baseCents + (i == 0 ? remainder : 0)) / 100,
+    ];
+  }
+
   DateTime _addMonths(DateTime date, int months) {
+    // Floor division: Dart's ~/ truncates toward zero, which breaks
+    // negative offsets (e.g. Jan + (-1 month) must land in Dec of the
+    // previous year, not stay in the same year).
+    const monthsPerYear = 12;
     final totalMonths = date.month - 1 + months;
-    final year = date.year + totalMonths ~/ 12;
-    final month = totalMonths % 12 + 1;
+    final yearOffset =
+        (totalMonths - (totalMonths % monthsPerYear)) ~/ monthsPerYear;
+    final year = date.year + yearOffset;
+    final month = totalMonths % monthsPerYear + 1;
     final lastDay = DateTime(year, month + 1, 0).day;
     final day = date.day > lastDay ? lastDay : date.day;
-    return DateTime(year, month, day);
+    return DateTime(
+      year,
+      month,
+      day,
+      date.hour,
+      date.minute,
+      date.second,
+      date.millisecond,
+      date.microsecond,
+    );
   }
 }

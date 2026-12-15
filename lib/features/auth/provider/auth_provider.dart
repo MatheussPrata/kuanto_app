@@ -213,11 +213,22 @@ class AuthController extends StateNotifier<AuthState> {
     state = state.copyWith(status: AuthStatus.loading, error: null);
 
     try {
-      await _repository.resetPassword(
+      final result = await _repository.resetPassword(
         token: token,
         password: password,
         confirmPassword: confirmPassword,
       );
+      if (result.isSuccess) {
+        state = state.copyWith(
+          status: AuthStatus.unauthenticated,
+          error: null,
+        );
+      } else {
+        state = state.copyWith(
+          status: AuthStatus.unauthenticated,
+          error: result.message ?? 'Erro ao redefinir senha',
+        );
+      }
     } catch (e) {
       state = state.copyWith(
         status: AuthStatus.unauthenticated,

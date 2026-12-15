@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -143,7 +144,8 @@ class _AuthInterceptor extends Interceptor {
             await _client._storage.read(key: StorageKeys.accessToken);
         err.requestOptions.headers['Authorization'] = 'Bearer $newAccessToken';
         try {
-          final response = await Dio().fetch(err.requestOptions);
+          err.requestOptions.extra['_retried'] = true;
+          final response = await _client.dio.fetch(err.requestOptions);
           handler.resolve(response);
           return;
         } catch (e) {
@@ -151,7 +153,13 @@ class _AuthInterceptor extends Interceptor {
           return;
         }
       }
-      await _client._storage.deleteAll();
+      // Only wipe session if refresh token was explicitly rejected (401/403)
+      // from /auth/refresh. Network/timeout/5xx errors keep session intact.
+      final refreshResponse = err.response;
+      if (refreshResponse?.statusCode == 401 ||
+          refreshResponse?.statusCode == 403) {
+        await _client._storage.deleteAll();
+      }
     }
     handler.next(err);
   }
@@ -171,12 +179,12 @@ class _LoggingInterceptor extends Interceptor {
 
   @override
   void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
-    print('🌐 REQUEST: ${options.method} ${options.path}');
+    debugPrint('🌐 REQUEST: ${options.method} ${options.path}');
     if (options.data != null) {
       if (_isSensitive(options.path)) {
-        print('📤 BODY: [REDACTED]');
+        debugPrint('📤 BODY: [REDACTED]');
       } else {
-        print('📤 BODY: ${options.data}');
+        debugPrint('📤 BODY: ${options.data}');
       }
     }
     handler.next(options);
@@ -184,21 +192,23 @@ class _LoggingInterceptor extends Interceptor {
 
   @override
   void onResponse(Response response, ResponseInterceptorHandler handler) {
-    print('✅ RESPONSE: ${response.statusCode} ${response.requestOptions.path}');
+    debugPrint(
+        '✅ RESPONSE: ${response.statusCode} ${response.requestOptions.path}');
     if (response.data != null && _isSensitive(response.requestOptions.path)) {
-      print('📥 RESPONSE: [REDACTED]');
+      debugPrint('📥 RESPONSE: [REDACTED]');
     }
     handler.next(response);
   }
 
   @override
   void onError(DioException err, ErrorInterceptorHandler handler) {
-    print('❌ ERROR: ${err.response?.statusCode} ${err.requestOptions.path}');
+    debugPrint(
+        '❌ ERROR: ${err.response?.statusCode} ${err.requestOptions.path}');
     if (err.response?.data != null) {
       if (_isSensitive(err.requestOptions.path)) {
-        print('📥 ERROR BODY: [REDACTED]');
+        debugPrint('📥 ERROR BODY: [REDACTED]');
       } else {
-        print('📥 ERROR BODY: ${err.response?.data}');
+        debugPrint('📥 ERROR BODY: ${err.response?.data}');
       }
     }
     handler.next(err);

@@ -78,10 +78,24 @@ jobs:
           systemProp.org.gradle.internal.http.socketTimeout=60000
           EOF
 
+      - name: Verificar disponibilidade de Keystore
+        id: check_keystore
+        if: github.event_name == 'push'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "has_keystore=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_keystore=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Restaurar Keystore
+        if: github.event_name == 'push' && steps.check_keystore.outputs.has_keystore == 'true'
         run: echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > android/app/release.jks
 
       - name: Build APK (release assinado)
+        if: github.event_name == 'push' && steps.check_keystore.outputs.has_keystore == 'true'
         run: |
           set -o pipefail
           flutter build apk --release \
@@ -94,6 +108,7 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
 
       - name: Build AAB (Play Store release assinado)
+        if: github.event_name == 'push' && steps.check_keystore.outputs.has_keystore == 'true'
         run: |
           set -o pipefail
           flutter build appbundle --release \
@@ -106,11 +121,11 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
 
       - name: Limpar keystore
-        if: always()
+        if: always() && github.event_name == 'push' && steps.check_keystore.outputs.has_keystore == 'true'
         run: rm -f android/app/release.jks
 
       - name: Dump build log on failure
-        if: failure()
+        if: failure() && github.event_name == 'push' && steps.check_keystore.outputs.has_keystore == 'true'
         run: |
           echo "### Build Failure Log" >> $GITHUB_STEP_SUMMARY
           echo '```text' >> $GITHUB_STEP_SUMMARY
@@ -118,12 +133,14 @@ jobs:
           echo '```' >> $GITHUB_STEP_SUMMARY
 
       - name: Upload APK
+        if: github.event_name == 'push' && steps.check_keystore.outputs.has_keystore == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: app-release
           path: build/app/outputs/flutter-apk/app-release.apk
 
       - name: Upload AAB (Play Store)
+        if: github.event_name == 'push' && steps.check_keystore.outputs.has_keystore == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: app-bundle

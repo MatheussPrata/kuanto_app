@@ -49,13 +49,14 @@ class PlanningRepository {
         (scope) => scope.name == row.scope,
         orElse: () => BudgetScope.individual,
       ),
-      incomeMode: IncomeMode.values.firstWhere(
-        (mode) => mode.name == row.incomeMode,
-        orElse: () => IncomeMode.manual,
-      ),
+      incomeMode: row.incomeMode == IncomeMode.actual.name ||
+              row.incomeMode == 'auto'
+          ? IncomeMode.actual
+          : IncomeMode.manual,
       manualIncome: row.manualIncome,
       monthlyBudget: row.monthlyBudget,
-      categories: _decodeCategories(row.categoriesJson),
+      categories:
+          _decodeCategories(row.categoriesJson, monthlyBudget: row.monthlyBudget),
       notifications: _decodeNotifications(row.notificationsJson),
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
@@ -103,18 +104,64 @@ class PlanningRepository {
     );
   }
 
-  List<CategoryBudget> _decodeCategories(String raw) {
+  List<CategoryBudget> _decodeCategories(String raw,
+      {double monthlyBudget = 0}) {
     if (raw.trim().isEmpty) return const [];
     try {
       final decoded = jsonDecode(raw);
       if (decoded is! List) return const [];
-      return decoded
-          .whereType<Map<String, dynamic>>()
-          .map(CategoryBudget.fromJson)
-          .toList();
+      final result = <CategoryBudget>[];
+      for (final entry in decoded) {
+        if (entry is! Map) continue;
+        try {
+          final json = Map<String, dynamic>.from(entry);
+          result.add(
+            CategoryBudget.fromJson(
+              _normalizeCategoryJson(json, monthlyBudget: monthlyBudget),
+            ),
+          );
+        } catch (_) {
+          // Skip only the broken entry; the rest of the plan survives.
+          continue;
+        }
+      }
+      return result;
     } catch (_) {
       return const [];
     }
+  }
+
+  /// Fills defaults for optional/defaulted fields and derives a missing
+  /// percentage from an absolute `allocatedAmount` when possible.
+  Map<String, dynamic> _normalizeCategoryJson(
+    Map<String, dynamic> json, {
+    required double monthlyBudget,
+  }) {
+    final normalized = Map<String, dynamic>.from(json);
+    final color = normalized['categoryColor'];
+    normalized['categoryColor'] =
+        color is num ? color.toInt() : 0xFFB8B8B8;
+    normalized['categoryIcon'] =
+        normalized['categoryIcon']?.toString() ?? 'category';
+    final percentage = _asDouble(normalized['percentage']);
+    if (percentage == 0) {
+      final allocated = _asDouble(normalized['allocatedAmount']);
+      if (allocated > 0 && monthlyBudget > 0) {
+        normalized['percentage'] = allocated / monthlyBudget * 100;
+      }
+    }
+    normalized['percentage'] = _asDouble(normalized['percentage']);
+    normalized['isActive'] = normalized['isActive'] as bool? ?? true;
+    final sortOrder = normalized['sortOrder'];
+    normalized['sortOrder'] = sortOrder is num ? sortOrder.toInt() : 0;
+    normalized['categoryId'] = normalized['categoryId']?.toString() ?? '';
+    normalized['categoryName'] = normalized['categoryName']?.toString() ?? '';
+    return normalized;
+  }
+
+  static double _asDouble(dynamic value) {
+    if (value is num) return value.toDouble();
+    return double.tryParse(value?.toString() ?? '') ?? 0;
   }
 
   NotificationSettings _decodeNotifications(String raw) {
@@ -380,6 +427,8 @@ class PlanningRepository {
     final alerts = await (_db.select(_db.budgetAlerts)
           ..where((alert) => alert.planId.equals(id)))
         .get();
+    // Tombstone the plan itself so a later pull does not resurrect it.
+    await _sync.tombstone('budget_plan', id);
     await (_db.delete(_db.budgetPlans)..where((plan) => plan.id.equals(id)))
         .go();
     await (_db.delete(_db.budgetAlerts)
@@ -388,9 +437,7 @@ class PlanningRepository {
     for (final alert in alerts) {
       await _sync.tombstone('budget_alert', alert.id);
     }
-    if (alerts.isNotEmpty) {
-      unawaited(_sync.push());
-    }
+    unawaited(_sync.push());
     HomeWidgetService.instance.scheduleSync();
   }
 

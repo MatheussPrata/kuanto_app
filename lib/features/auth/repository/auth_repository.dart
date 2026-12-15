@@ -5,6 +5,7 @@ import 'package:kuanto_app/core/api/dio_client.dart';
 import 'package:kuanto_app/core/api/endpoints.dart';
 import 'package:kuanto_app/core/storage/secure_storage_config.dart';
 import 'package:kuanto_app/features/auth/models/auth_models.dart';
+import 'package:kuanto_app/features/vaults/repository/vaults_repository.dart';
 
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
   return AuthRepository(dioClient: DioClient());
@@ -126,6 +127,8 @@ class AuthRepository {
     await _storage.write(key: StorageKeys.userId, value: authResponse.user.id);
     await _storage.write(key: StorageKeys.userEmail, value: authResponse.user.email);
     await _storage.write(key: StorageKeys.username, value: authResponse.user.username);
+    // Explicitly clear guest mode flag so logging in after guest mode does not block sync
+    await _storage.delete(key: StorageKeys.isGuestMode);
   }
 
   String _formatDioError(DioException e) {
@@ -168,6 +171,8 @@ class AuthRepository {
       // Best effort: always clear the local session even if the network call fails.
     }
     await _storage.deleteAll();
+    // Clear vaults cache so cached data does not leak across accounts
+    await VaultsRepository.clearCache();
   }
 
   /// Exclui definitivamente a conta no servidor (quando autenticada) e limpa
@@ -184,6 +189,7 @@ class AuthRepository {
         }
       }
       await _storage.deleteAll();
+      await VaultsRepository.clearCache();
       return const ApiResponse.success(
         data: null,
         message: 'Conta excluída com sucesso',
@@ -201,7 +207,22 @@ class AuthRepository {
   }
 
   Future<ApiResponse<void>> forgotPassword(String email) async {
-    return const ApiResponse.success(data: null);
+    try {
+      final response = await _dioClient.dio.post(
+        ApiEndpoints.authForgotPassword,
+        data: {'email': email},
+      );
+      if (response.statusCode == 200 || response.statusCode == 204) {
+        return const ApiResponse.success(data: null);
+      }
+      return ApiResponse.error(
+        message: response.data?['message'] ?? 'Erro ao solicitar recuperação de senha',
+      );
+    } on DioException catch (e) {
+      return ApiResponse.error(message: _formatDioError(e));
+    } catch (e) {
+      return ApiResponse.error(message: 'Erro inesperado: $e');
+    }
   }
 
   Future<ApiResponse<void>> resetPassword({
@@ -209,7 +230,26 @@ class AuthRepository {
     required String password,
     required String confirmPassword,
   }) async {
-    return const ApiResponse.success(data: null);
+    try {
+      final response = await _dioClient.dio.post(
+        ApiEndpoints.authResetPassword,
+        data: {
+          'token': token,
+          'password': password,
+          'confirmPassword': confirmPassword,
+        },
+      );
+      if (response.statusCode == 200 || response.statusCode == 204) {
+        return const ApiResponse.success(data: null);
+      }
+      return ApiResponse.error(
+        message: response.data?['message'] ?? 'Erro ao redefinir senha',
+      );
+    } on DioException catch (e) {
+      return ApiResponse.error(message: _formatDioError(e));
+    } catch (e) {
+      return ApiResponse.error(message: 'Erro inesperado: $e');
+    }
   }
 
   Future<bool> isLoggedIn() async {

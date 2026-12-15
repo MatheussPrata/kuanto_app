@@ -62,7 +62,44 @@ class SyncOutcome {
 /// Fonte da verdade continua a ser o SQLite local — o servidor existe para
 /// sobreviver a uma desinstalacao ou a um aparelho novo.
 class SyncService {
-  SyncService({
+  static final SyncService _instance = SyncService._internal();
+
+  /// Singleton used by every repository so the [_runningPush] /
+  /// [_runningPull] locks are shared across the whole app.
+  ///
+  /// When explicit dependencies are provided a fresh instance is created
+  /// instead (tests inject a fake [DioClient]/[db.AppDatabase]/storage).
+  factory SyncService({
+    DioClient? dioClient,
+    db.AppDatabase? database,
+    FlutterSecureStorage? storage,
+  }) {
+    if (dioClient != null || database != null || storage != null) {
+      return SyncService._withDependencies(
+        dioClient: dioClient,
+        database: database,
+        storage: storage,
+      );
+    }
+    return _instance;
+  }
+
+  SyncService._internal()
+      : _dioClient = DioClient(),
+        _db = db.AppDatabase(),
+        _storage = SecureStorageConfig.create();
+
+  SyncService._withDependencies({
+    DioClient? dioClient,
+    db.AppDatabase? database,
+    FlutterSecureStorage? storage,
+  })  : _dioClient = dioClient ?? DioClient(),
+        _db = database ?? db.AppDatabase(),
+        _storage = storage ?? SecureStorageConfig.create();
+
+  /// Closes the in-flight locks. Exists only to keep the public surface
+  /// explicit for tests that construct their own instance.
+  SyncService.forTesting({
     DioClient? dioClient,
     db.AppDatabase? database,
     FlutterSecureStorage? storage,
@@ -210,7 +247,8 @@ class SyncService {
     }
 
     final transactions = await (_db.select(_db.transactions)
-          ..where((t) => t.isSynced.equals(false)))
+          ..where((t) =>
+              t.isSynced.equals(false) & t.partnerSynced.equals(false)))
         .get();
     if (transactions.isNotEmpty) {
       payload['transactions'] = [
@@ -293,7 +331,9 @@ class SyncService {
       if (response.statusCode != 200 && response.statusCode != 201) {
         return SyncOutcome(
           pushed: pushed,
-          failed: transactions.length + recurring.length,
+          failed: payload.values
+              .where((section) => section is List)
+              .fold<int>(0, (sum, section) => sum + (section as List).length),
           message: 'O servidor recusou a sincronizacao.',
         );
       }
@@ -335,7 +375,9 @@ class SyncService {
     } on DioException {
       return SyncOutcome(
         pushed: pushed,
-        failed: transactions.length + recurring.length,
+        failed: payload.values
+            .where((section) => section is List)
+            .fold<int>(0, (sum, section) => sum + (section as List).length),
         offline: true,
       );
     }
@@ -602,7 +644,7 @@ class SyncService {
     pulled += await _restoreReceipts(data['receipts'], blocked);
     pulled +=
         await _restoreRecurring(data['recurringTransactions'], userId, blocked);
-    pulled += await _restorePlans(data['budgetPlans'], userId);
+    pulled += await _restorePlans(data['budgetPlans'], userId, blocked);
     pulled += await _restoreGoals(data['goals'], blocked);
     pulled += await _restoreAppSettings(data['appSettings'], blocked);
     pulled += await _restoreBudgetAlerts(data['budgetAlerts'], blocked);
@@ -841,13 +883,11 @@ class SyncService {
       if (id == null || id.isEmpty) continue;
       if (blocked.contains('transaction:$id')) continue;
 
-      final date = DateTime.tryParse(json['date']?.toString() ?? '');
+      final date = _requiredDateLocal(json['date']);
       if (date == null) continue;
 
-      final createdAt =
-          DateTime.tryParse(json['createdAt']?.toString() ?? '') ?? date;
-      final updatedAt =
-          DateTime.tryParse(json['updatedAt']?.toString() ?? '') ?? createdAt;
+      final createdAt = _requiredDateLocal(json['createdAt']) ?? date;
+      final updatedAt = _requiredDateLocal(json['updatedAt']) ?? createdAt;
 
       final existing = local[id];
       if (existing != null) {
@@ -878,6 +918,7 @@ class SyncService {
               installmentNumber: Value(json['installmentNumber'] as int? ?? 1),
               totalInstallments: Value(json['totalInstallments'] as int? ?? 1),
               installmentGroupId: Value(json['installmentGroupId']?.toString()),
+              isPaid: Value(json['isPaid'] as bool? ?? true),
               notes: Value(json['notes']?.toString()),
               ownerId: Value(json['ownerId']?.toString()),
               partnerSynced: Value(json['partnerSynced'] as bool? ?? false),
@@ -910,11 +951,8 @@ class SyncService {
       final existing = local[id];
       if (existing != null && !existing.isSynced) continue;
 
-      final issueDate =
-          DateTime.tryParse(json['issueDate']?.toString() ?? '') ??
-              DateTime.now();
-      final createdAt =
-          DateTime.tryParse(json['createdAt']?.toString() ?? '') ?? issueDate;
+      final issueDate = _requiredDateLocal(json['issueDate']) ?? DateTime.now();
+      final createdAt = _requiredDateLocal(json['createdAt']) ?? issueDate;
       final updatedAt = _optionalDate(json['updatedAt']) ?? createdAt;
       final transactionId = json['transactionId']?.toString() ?? '';
       final totalAmount = _toDouble(json['totalAmount']);
@@ -1049,9 +1087,8 @@ class SyncService {
       if (id == null || id.isEmpty) continue;
       if (blocked.contains('recurring:$id')) continue;
 
-      final startDate = DateTime.tryParse(json['startDate']?.toString() ?? '');
-      final nextDueDate =
-          DateTime.tryParse(json['nextDueDate']?.toString() ?? '');
+      final startDate = _requiredDateLocal(json['startDate']);
+      final nextDueDate = _requiredDateLocal(json['nextDueDate']);
       if (startDate == null || nextDueDate == null) continue;
 
       final existing = local[id];
@@ -1074,9 +1111,7 @@ class SyncService {
               isActive: Value(json['isActive'] as bool? ?? true),
               nextDueDate: Value(nextDueDate),
               lastGeneratedAt: Value(_optionalDate(json['lastGeneratedAt'])),
-              createdAt: Value(
-                  DateTime.tryParse(json['createdAt']?.toString() ?? '') ??
-                      startDate),
+              createdAt: Value(_requiredDateLocal(json['createdAt']) ?? startDate),
               isSynced: const Value(true),
             ),
           );
@@ -1086,25 +1121,37 @@ class SyncService {
   }
 
   /// Planos individuais voltam para o aparelho; os do casal vem do parceiro.
-  Future<int> _restorePlans(dynamic raw, String userId) async {
+  Future<int> _restorePlans(dynamic raw, String userId, Set<String> blocked) async {
     if (raw is! List) return 0;
     final local = {
       for (final row in await _db.select(_db.budgetPlans).get())
-        '${row.month.toIso8601String().substring(0, 7)}:${row.scope}': row
+        '${row.month.year}-${row.month.month.toString().padLeft(2, '0')}:${row.scope}':
+            row
     };
     var count = 0;
     for (final item in raw) {
       if (item is! Map) continue;
       final json = Map<String, dynamic>.from(item);
-      final month = DateTime.tryParse(json['month']?.toString() ?? '');
+      final planId = json['id']?.toString();
+      if (planId != null &&
+          planId.isNotEmpty &&
+          (blocked.contains('budget_plan:$planId') ||
+              blocked.contains('budgetPlan:$planId'))) {
+        continue;
+      }
+      final month = _requiredDateLocal(json['month']);
       if (month == null) continue;
 
       final scope =
           json['scope']?.toString() == 'couple' ? 'couple' : 'individual';
+      if (blocked.contains(
+          'budget_plan:${month.year}-${month.month.toString().padLeft(2, '0')}:$scope')) {
+        continue;
+      }
       final updatedAt =
-          DateTime.tryParse(json['updatedAt']?.toString() ?? '') ??
-              DateTime.now();
-      final key = '${month.toIso8601String().substring(0, 7)}:$scope';
+          _requiredDateLocal(json['updatedAt']) ?? DateTime.now();
+      final key =
+          '${month.year}-${month.month.toString().padLeft(2, '0')}:$scope';
       final existing = local[key];
 
       if (existing != null) {
@@ -1127,9 +1174,7 @@ class SyncService {
                   Value(_jsonString(json['categories'], fallback: '[]')),
               notificationsJson:
                   Value(_jsonString(json['notifications'], fallback: '{}')),
-              createdAt: Value(
-                  DateTime.tryParse(json['createdAt']?.toString() ?? '') ??
-                      normalized),
+              createdAt: Value(_requiredDateLocal(json['createdAt']) ?? normalized),
               updatedAt: Value(updatedAt),
               isSynced: const Value(true),
             ),
@@ -1332,6 +1377,11 @@ class SyncService {
           deleted = await (_db.delete(_db.budgetAlerts)
                 ..where((a) => a.id.equals(id) & a.isSynced.equals(true)))
               .go();
+        case 'budget_plan':
+        case 'budgetPlan':
+          deleted = await (_db.delete(_db.budgetPlans)
+                ..where((p) => p.id.equals(id) & p.isSynced.equals(true)))
+              .go();
         default:
           continue;
       }
@@ -1351,12 +1401,17 @@ class SyncService {
 
   // --------------------------------------------------------------- helpers
 
+  static String _utcIso(DateTime date) => date.toUtc().toIso8601String();
+
+  static String? _utcIsoOrNull(DateTime? date) =>
+      date?.toUtc().toIso8601String();
+
   Map<String, dynamic> _transactionToJson(db.Transaction t) => {
         'id': t.id,
         'userId': t.userId,
         'amount': t.amount,
         'description': t.description,
-        'date': t.date.toIso8601String(),
+        'date': _utcIso(t.date),
         'categoryId': t.categoryId,
         'subcategoryId': t.subcategoryId,
         'creditCardId': t.creditCardId,
@@ -1366,14 +1421,15 @@ class SyncService {
         'installmentNumber': t.installmentNumber,
         'totalInstallments': t.totalInstallments,
         'installmentGroupId': t.installmentGroupId,
+        'isPaid': t.isPaid,
         'notes': t.notes,
         'ownerId': t.ownerId,
         'partnerSynced': t.partnerSynced,
         'reminderEnabled': t.reminderEnabled,
         'receiptId': t.receiptId,
         'tagId': t.tagId,
-        'createdAt': t.createdAt.toIso8601String(),
-        'updatedAt': t.updatedAt.toIso8601String(),
+        'createdAt': _utcIso(t.createdAt),
+        'updatedAt': _utcIso(t.updatedAt),
       };
 
   Map<String, dynamic> _receiptToJson(
@@ -1385,7 +1441,7 @@ class SyncService {
         'transactionId': r.transactionId,
         'establishmentName': r.establishmentName,
         'establishmentCnpj': r.establishmentCnpj,
-        'issueDate': r.issueDate.toIso8601String(),
+        'issueDate': _utcIso(r.issueDate),
         'totalAmount': r.totalAmount,
         'subtotalAmount': r.subtotalAmount,
         'totalDiscount': r.totalDiscount,
@@ -1393,8 +1449,8 @@ class SyncService {
         'paymentMethod': r.paymentMethod,
         'accessKey': r.accessKey,
         'rawUrl': r.rawUrl,
-        'createdAt': r.createdAt.toIso8601String(),
-        'updatedAt': (r.updatedAt ?? r.createdAt).toIso8601String(),
+        'createdAt': _utcIso(r.createdAt),
+        'updatedAt': _utcIso(r.updatedAt ?? r.createdAt),
         'items': [
           for (final item in items)
             {
@@ -1410,8 +1466,8 @@ class SyncService {
               'discount': item.discount,
               'category': item.category,
               'sortOrder': item.sortOrder,
-              'createdAt': item.createdAt?.toIso8601String(),
-              'updatedAt': item.updatedAt?.toIso8601String(),
+              'createdAt': _utcIsoOrNull(item.createdAt),
+              'updatedAt': _utcIsoOrNull(item.updatedAt),
             },
         ],
       };
@@ -1427,26 +1483,26 @@ class SyncService {
         'creditCardId': r.creditCardId,
         'frequency': r.frequency,
         'dayOfMonth': r.dayOfMonth,
-        'startDate': r.startDate.toIso8601String(),
-        'endDate': r.endDate?.toIso8601String(),
+        'startDate': _utcIso(r.startDate),
+        'endDate': _utcIsoOrNull(r.endDate),
         'isActive': r.isActive,
-        'nextDueDate': r.nextDueDate.toIso8601String(),
-        'lastGeneratedAt': r.lastGeneratedAt?.toIso8601String(),
-        'createdAt': r.createdAt.toIso8601String(),
+        'nextDueDate': _utcIso(r.nextDueDate),
+        'lastGeneratedAt': _utcIsoOrNull(r.lastGeneratedAt),
+        'createdAt': _utcIso(r.createdAt),
       };
 
   Map<String, dynamic> _planToJson(db.BudgetPlan p) => {
         'id': p.id,
         'userId': p.userId,
-        'month': p.month.toIso8601String(),
+        'month': _utcIso(p.month),
         'scope': p.scope,
         'incomeMode': p.incomeMode,
         'manualIncome': p.manualIncome,
         'monthlyBudget': p.monthlyBudget,
         'categories': _decodeJson(p.categoriesJson, fallback: const []),
         'notifications': _decodeJson(p.notificationsJson, fallback: const {}),
-        'createdAt': p.createdAt.toIso8601String(),
-        'updatedAt': p.updatedAt.toIso8601String(),
+        'createdAt': _utcIso(p.createdAt),
+        'updatedAt': _utcIso(p.updatedAt),
       };
 
   Map<String, dynamic> _goalToJson(db.Goal g) => {
@@ -1454,11 +1510,11 @@ class SyncService {
         'name': g.name,
         'targetAmount': g.targetAmount,
         'savedAmount': g.savedAmount,
-        'targetDate': g.targetDate?.toIso8601String(),
+        'targetDate': _utcIsoOrNull(g.targetDate),
         'color': g.color,
         'isArchived': g.isArchived,
-        'createdAt': g.createdAt.toIso8601String(),
-        'updatedAt': (g.updatedAt ?? g.createdAt).toIso8601String(),
+        'createdAt': _utcIso(g.createdAt),
+        'updatedAt': _utcIso(g.updatedAt ?? g.createdAt),
       };
 
   Map<String, dynamic> _tagToJson(db.Tag t) => {
@@ -1468,11 +1524,11 @@ class SyncService {
         'color': t.color,
         'icon': t.icon,
         'kind': t.kind,
-        'startDate': t.startDate?.toIso8601String(),
-        'endDate': t.endDate?.toIso8601String(),
+        'startDate': _utcIsoOrNull(t.startDate),
+        'endDate': _utcIsoOrNull(t.endDate),
         'isArchived': t.isArchived,
-        'createdAt': t.createdAt.toIso8601String(),
-        'updatedAt': t.updatedAt.toIso8601String(),
+        'createdAt': _utcIso(t.createdAt),
+        'updatedAt': _utcIso(t.updatedAt),
       };
 
   Map<String, dynamic> _appSettingToJson(db.AppSetting s) => {
@@ -1489,7 +1545,7 @@ class SyncService {
         'threshold': a.threshold,
         'spentAmount': a.spentAmount,
         'allocatedAmount': a.allocatedAmount,
-        'triggeredAt': a.triggeredAt.toIso8601String(),
+        'triggeredAt': _utcIso(a.triggeredAt),
         'read': a.read,
         'dismissed': a.dismissed,
       };
@@ -1501,7 +1557,14 @@ class SyncService {
 
   static DateTime? _optionalDate(dynamic value) {
     if (value == null) return null;
-    return DateTime.tryParse(value.toString());
+    final parsed = DateTime.tryParse(value.toString());
+    return parsed?.toLocal();
+  }
+
+  static DateTime? _requiredDateLocal(dynamic value) {
+    if (value == null) return null;
+    final parsed = DateTime.tryParse(value.toString());
+    return parsed?.toLocal();
   }
 
   static dynamic _decodeJson(String raw, {required dynamic fallback}) {

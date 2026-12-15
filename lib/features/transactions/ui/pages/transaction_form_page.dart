@@ -109,7 +109,7 @@ class _TransactionFormPageState extends ConsumerState<TransactionFormPage> {
       _isExpense = capture.isExpense;
       _descriptionController.text = capture.description;
       if (capture.amount > 0) {
-        _amountController.text = FormHelper.formatForInput(capture.amount);
+        _amountController.text = FormHelper.formatBRL(capture.amount);
       }
       _date = capture.transactionDate;
       if (capture.paymentMethod != null &&
@@ -124,8 +124,7 @@ class _TransactionFormPageState extends ConsumerState<TransactionFormPage> {
         _descriptionController.text = widget.initialDescription!;
       }
       if (widget.initialAmount != null && widget.initialAmount! > 0) {
-        _amountController.text =
-            FormHelper.formatForInput(widget.initialAmount!);
+        _amountController.text = FormHelper.formatBRL(widget.initialAmount!);
       }
       if (widget.initialDate != null) {
         _date = widget.initialDate!;
@@ -874,7 +873,7 @@ class _TransactionFormPageState extends ConsumerState<TransactionFormPage> {
                 Expanded(
                   child: Text(
                     'Nenhum cartão cadastrado.',
-                    style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
+                    style: TextStyle(color: context.kuanto.colors.textSecondary, fontSize: 13),
                   ),
                 ),
                 TextButton.icon(
@@ -978,13 +977,13 @@ class _TransactionFormPageState extends ConsumerState<TransactionFormPage> {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: isBestDay
-            ? Colors.green.shade50
-            : context.kuanto.colors.brandPrimary.withOpacity(0.08),
+            ? context.kuanto.colors.income.withAlpha(18)
+            : context.kuanto.colors.brandPrimary.withAlpha(20),
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
           color: isBestDay
-              ? Colors.green.shade300
-              : context.kuanto.colors.brandPrimary.withOpacity(0.25),
+              ? context.kuanto.colors.income.withAlpha(100)
+              : context.kuanto.colors.brandPrimary.withAlpha(64),
         ),
       ),
       child: Column(
@@ -1013,15 +1012,15 @@ class _TransactionFormPageState extends ConsumerState<TransactionFormPage> {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   decoration: BoxDecoration(
-                    color: Colors.green.shade100,
+                    color: context.kuanto.colors.income.withAlpha(28),
                     borderRadius: BorderRadius.circular(4),
                   ),
-                  child: const Text(
+                  child: Text(
                     'Melhor dia! 🚀',
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.bold,
-                      color: Color(0xFF2E7D32),
+                      color: context.kuanto.colors.income,
                     ),
                   ),
                 ),
@@ -1034,20 +1033,20 @@ class _TransactionFormPageState extends ConsumerState<TransactionFormPage> {
                 : 'Fatura fecha dia ${card.closingDay}. Compra em ${DateFormatter.formatDayMonth(_date)} cairá na fatura atual (${planningMonthLabel(invoiceMonth)}).',
             style: TextStyle(
               fontSize: 12,
-              color: Colors.grey.shade800,
+              color: context.kuanto.colors.textSecondary,
             ),
           ),
-          if (installmentNotice.isNotEmpty) ...[
-            const SizedBox(height: 4),
-            Text(
-              installmentNotice,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: Colors.grey.shade800,
+            if (installmentNotice.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text(
+                installmentNotice,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: context.kuanto.colors.textSecondary,
+                ),
               ),
-            ),
-          ],
+            ],
         ],
       ),
     );
@@ -1137,13 +1136,13 @@ class _TransactionFormPageState extends ConsumerState<TransactionFormPage> {
                         children: [
                           CircleAvatar(
                             radius: 11,
-                            backgroundColor: Colors.grey.shade200,
+                            backgroundColor: context.kuanto.colors.surface2,
                             child: Text(
                               '${index + 1}',
                               style: TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.bold,
-                                color: Colors.grey.shade700,
+                                color: context.kuanto.colors.textSecondary,
                               ),
                             ),
                           ),
@@ -1164,7 +1163,7 @@ class _TransactionFormPageState extends ConsumerState<TransactionFormPage> {
                                   '$qty $unit${item.unitPrice > 0 ? " × ${CurrencyFormatter.format(item.unitPrice)}" : ""}',
                                   style: TextStyle(
                                     fontSize: 11.5,
-                                    color: Colors.grey.shade600,
+                                    color: context.kuanto.colors.textSecondary,
                                   ),
                                 ),
                                 if (item.discount > 0.005)

@@ -249,7 +249,7 @@ class SharingRepository {
       if (budgetPlanJson is Map) {
         try {
           final remote = BudgetPlan.fromJson(
-            Map<String, dynamic>.from(budgetPlanJson),
+            _normalizePlanJson(Map<String, dynamic>.from(budgetPlanJson)),
           );
           await PlanningRepository(database: _db).mergeRemotePlan(remote);
         } catch (_) {
@@ -552,4 +552,54 @@ class SharingException implements Exception {
 double _toDouble(dynamic value) {
   if (value is num) return value.toDouble();
   return double.tryParse(value?.toString() ?? '') ?? 0;
+}
+
+/// Normalizes a remote plan payload before [BudgetPlan.fromJson]:
+/// legacy `incomeMode: 'auto'` maps to `'actual'`, and category entries
+/// get safe defaults (plus `allocatedAmount` fallback) so one bad field
+/// does not throw away the whole shared plan.
+Map<String, dynamic> _normalizePlanJson(Map<String, dynamic> json) {
+  final normalized = Map<String, dynamic>.from(json);
+  if (normalized['incomeMode']?.toString() == 'auto') {
+    normalized['incomeMode'] = IncomeMode.actual.name;
+  }
+  final monthlyBudget = _toDouble(normalized['monthlyBudget']);
+  final categories = normalized['categories'];
+  if (categories is List) {
+    normalized['categories'] = [
+      for (final entry in categories)
+        if (entry is Map)
+          _normalizeCategoryJson(
+            Map<String, dynamic>.from(entry),
+            monthlyBudget: monthlyBudget,
+          ),
+    ];
+  }
+  return normalized;
+}
+
+Map<String, dynamic> _normalizeCategoryJson(
+  Map<String, dynamic> json, {
+  required double monthlyBudget,
+}) {
+  final normalized = Map<String, dynamic>.from(json);
+  final color = normalized['categoryColor'];
+  normalized['categoryColor'] =
+      color is num ? color.toInt() : 0xFFB8B8B8;
+  normalized['categoryIcon'] =
+      normalized['categoryIcon']?.toString() ?? 'category';
+  final percentage = _toDouble(normalized['percentage']);
+  if (percentage == 0) {
+    final allocated = _toDouble(normalized['allocatedAmount']);
+    if (allocated > 0 && monthlyBudget > 0) {
+      normalized['percentage'] = allocated / monthlyBudget * 100;
+    }
+  }
+  normalized['percentage'] = _toDouble(normalized['percentage']);
+  normalized['isActive'] = normalized['isActive'] as bool? ?? true;
+  final sortOrder = normalized['sortOrder'];
+  normalized['sortOrder'] = sortOrder is num ? sortOrder.toInt() : 0;
+  normalized['categoryId'] = normalized['categoryId']?.toString() ?? '';
+  normalized['categoryName'] = normalized['categoryName']?.toString() ?? '';
+  return normalized;
 }

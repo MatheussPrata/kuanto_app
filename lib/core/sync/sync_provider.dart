@@ -14,6 +14,8 @@ import 'package:kuanto_app/features/recurring/provider/recurring_provider.dart';
 import 'package:kuanto_app/features/sharing/provider/sharing_provider.dart';
 import 'package:kuanto_app/features/transactions/provider/transactions_provider.dart';
 
+/// Reuses the process-wide [SyncService] singleton so in-flight push/pull
+/// locks are shared by every repository that triggers a sync.
 final syncServiceProvider = Provider<SyncService>((ref) => SyncService());
 
 final syncEventsClientProvider = Provider<SyncEventsClient>((ref) {

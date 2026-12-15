@@ -104,11 +104,18 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   return GoRouter(
     initialLocation: RouteNames.dashboard,
     redirect: (context, state) {
+      final isLoading = authState.status == AuthStatus.unknown ||
+          authState.status == AuthStatus.loading;
       final isLoggedIn = authState.isAuthenticated;
       final isAuthRoute = state.matchedLocation == RouteNames.login ||
           state.matchedLocation == RouteNames.register ||
           state.matchedLocation == RouteNames.forgotPassword ||
           state.matchedLocation == RouteNames.resetPassword;
+
+      // While auth is loading/unknown, don't redirect - show loading/splash
+      if (isLoading) {
+        return null;
+      }
 
       // If not logged in and trying to access protected route -> redirect to login
       if (!isLoggedIn && !isAuthRoute) {
@@ -273,8 +280,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: RouteNames.receiptReview,
         builder: (context, state) {
-          final receipt = state.extra as Receipt;
-          return ReceiptReviewPage(initialReceipt: receipt);
+          final extra = state.extra;
+          if (extra is Receipt) {
+            return ReceiptReviewPage(initialReceipt: extra);
+          }
+          return const ReceiptScannerPage();
         },
       ),
       GoRoute(
@@ -313,22 +323,29 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: RouteNames.creditCardForm,
         pageBuilder: (context, state) {
-          final card = state.extra as CreditCardItem?;
+          final extra = state.extra;
+          final card = extra is CreditCardItem ? extra : null;
           return _kuantoPage(state, CreditCardFormPage(card: card));
         },
       ),
       GoRoute(
         path: RouteNames.creditCardDetail,
         pageBuilder: (context, state) {
-          final card = state.extra as CreditCardItem;
-          return _kuantoPage(state, CreditCardDetailPage(card: card));
+          final extra = state.extra;
+          if (extra is CreditCardItem) {
+            return _kuantoPage(state, CreditCardDetailPage(card: extra));
+          }
+          return _kuantoPage(state, const CreditCardsPage());
         },
       ),
       GoRoute(
         path: RouteNames.budgetSetup,
         pageBuilder: (context, state) {
-          final plan = state.extra as BudgetPlan;
-          return _kuantoPage(state, BudgetSetupPage(plan: plan));
+          final extra = state.extra;
+          if (extra is BudgetPlan) {
+            return _kuantoPage(state, BudgetSetupPage(plan: extra));
+          }
+          return _kuantoPage(state, const PlanningAlertsPage());
         },
       ),
       GoRoute(
