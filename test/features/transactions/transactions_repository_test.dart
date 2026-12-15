@@ -332,10 +332,11 @@ void main() {
       );
 
       created.sort((a, b) => a.installmentNumber.compareTo(b.installmentNumber));
-      // 1st stays on the purchase date; 2nd/3rd follow the cycle helper.
+      // 1st stays on the purchase date; 2nd/3rd follow the cycle helper
+      // (each falling inside the next invoice cycle: Dec 26..Jan 25 and Jan 26..Feb 25).
       expect(created[0].date, DateTime(2026, 11, 26));
-      expect(created[1].date, DateTime(2026, 12, 25));
-      expect(created[2].date, DateTime(2027, 1, 25));
+      expect(created[1].date, DateTime(2026, 12, 26));
+      expect(created[2].date, DateTime(2027, 1, 26));
     });
   });
 }
