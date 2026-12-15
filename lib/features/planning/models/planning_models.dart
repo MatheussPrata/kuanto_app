@@ -38,7 +38,9 @@ class BudgetPlan with _$BudgetPlan {
     @Default(BudgetScope.individual) BudgetScope scope,
 
     /// Whether income comes from a manual value or from real transactions.
-    @Default(IncomeMode.manual) IncomeMode incomeMode,
+    @JsonKey(fromJson: _incomeModeFromJson)
+    @Default(IncomeMode.manual)
+    IncomeMode incomeMode,
 
     /// Expected income when [incomeMode] is [IncomeMode.manual].
     @Default(0) double manualIncome,
@@ -56,26 +58,8 @@ class BudgetPlan with _$BudgetPlan {
     @Default(false) bool isSynced,
   }) = _BudgetPlan;
 
-  factory BudgetPlan.fromJson(Map<String, dynamic> json) {
-    final normalized = Map<String, dynamic>.from(json);
-    final rawMode = normalized['incomeMode']?.toString();
-    if (rawMode == 'auto') {
-      normalized['incomeMode'] = IncomeMode.actual.name;
-    }
-    final monthlyBudget = _asDouble(normalized['monthlyBudget']);
-    final categoriesJson = normalized['categories'];
-    if (categoriesJson is List) {
-      normalized['categories'] = [
-        for (final entry in categoriesJson)
-          if (entry is Map)
-            _categoryBudgetJson(
-              Map<String, dynamic>.from(entry),
-              monthlyBudget: monthlyBudget,
-            ),
-      ];
-    }
-    return _$BudgetPlanFromJson(normalized);
-  }
+  factory BudgetPlan.fromJson(Map<String, dynamic> json) =>
+      _$BudgetPlanFromJson(json);
 
   const BudgetPlan._();
 
@@ -148,35 +132,15 @@ class CategoryBudget with _$CategoryBudget {
   const factory CategoryBudget({
     required String categoryId,
     required String categoryName,
-    required int categoryColor,
-    required String categoryIcon,
+    @Default(0xFFB8B8B8) int categoryColor,
+    @Default('category') String categoryIcon,
     @Default(0) double percentage,
     @Default(true) bool isActive,
     @Default(0) int sortOrder,
   }) = _CategoryBudget;
 
-  factory CategoryBudget.fromJson(Map<String, dynamic> json) {
-    // Resilient: remote/legacy payloads may omit color/icon/percentage
-    // (or carry an absolute allocatedAmount instead of a percentage).
-    final normalized = _categoryBudgetJson(json);
-    try {
-      return _$CategoryBudgetFromJson(normalized);
-    } catch (_) {
-      return CategoryBudget(
-        categoryId: normalized['categoryId']?.toString() ?? '',
-        categoryName: normalized['categoryName']?.toString() ?? '',
-        categoryColor: (normalized['categoryColor'] is num)
-            ? (normalized['categoryColor'] as num).toInt()
-            : 0xFFB8B8B8,
-        categoryIcon: normalized['categoryIcon']?.toString() ?? 'category',
-        percentage: _asDouble(normalized['percentage']),
-        isActive: normalized['isActive'] as bool? ?? true,
-        sortOrder: (normalized['sortOrder'] is num)
-            ? (normalized['sortOrder'] as num).toInt()
-            : 0,
-      );
-    }
-  }
+  factory CategoryBudget.fromJson(Map<String, dynamic> json) =>
+      _$CategoryBudgetFromJson(json);
 
   const CategoryBudget._();
 
@@ -300,39 +264,12 @@ class IncomeAttribution {
   final double amount;
 }
 
-double _asDouble(dynamic value) {
-  if (value is num) return value.toDouble();
-  return double.tryParse(value?.toString() ?? '') ?? 0;
-}
-
-/// Normalizes a [CategoryBudget] payload so missing/invalid fields never
-/// throw during deserialization. When only an absolute [allocatedAmount]
-/// is present, the percentage is derived from [monthlyBudget] if known.
-Map<String, dynamic> _categoryBudgetJson(
-  Map<String, dynamic> json, {
-  double monthlyBudget = 0,
-}) {
-  final normalized = Map<String, dynamic>.from(json);
-  normalized['categoryId'] = normalized['categoryId']?.toString() ?? '';
-  normalized['categoryName'] = normalized['categoryName']?.toString() ?? '';
-  final color = normalized['categoryColor'];
-  normalized['categoryColor'] =
-      color is num ? color.toInt() : 0xFFB8B8B8;
-  normalized['categoryIcon'] =
-      normalized['categoryIcon']?.toString() ?? 'category';
-  var percentage = _asDouble(normalized['percentage']);
-  if (percentage == 0) {
-    final allocated = _asDouble(normalized['allocatedAmount']);
-    if (allocated > 0 && monthlyBudget > 0) {
-      percentage = allocated / monthlyBudget * 100;
-      normalized['percentage'] = percentage;
-    }
+IncomeMode _incomeModeFromJson(Object? raw) {
+  final value = raw?.toString();
+  if (value == 'actual' || value == 'auto') {
+    return IncomeMode.actual;
   }
-  normalized['percentage'] = _asDouble(normalized['percentage']);
-  normalized['isActive'] = normalized['isActive'] as bool? ?? true;
-  final sortOrder = normalized['sortOrder'];
-  normalized['sortOrder'] = sortOrder is num ? sortOrder.toInt() : 0;
-  return normalized;
+  return IncomeMode.manual;
 }
 
 /// Category spending in a month that does not have an active budget allocation.
