@@ -14,6 +14,8 @@ import 'package:kuanto_app/core/sync/sync_provider.dart';
 import 'package:kuanto_app/core/utils/formatters.dart';
 import 'package:kuanto_app/features/auth/provider/auth_provider.dart';
 import 'package:kuanto_app/features/capture_notifications/provider/captured_transactions_provider.dart';
+import 'package:kuanto_app/features/credit_cards/models/credit_card_model.dart';
+import 'package:kuanto_app/features/credit_cards/provider/credit_cards_provider.dart';
 import 'package:kuanto_app/features/dashboard/data/dashboard_snapshot.dart';
 import 'package:kuanto_app/features/dashboard/provider/privacy_mode_provider.dart';
 import 'package:kuanto_app/features/dashboard/ui/widgets/balance_sparkline.dart';
@@ -29,7 +31,10 @@ import 'package:kuanto_app/features/receipts/ui/receipt_navigation.dart';
 import 'package:kuanto_app/features/transactions/models/transaction_models.dart';
 import 'package:kuanto_app/features/transactions/provider/transactions_provider.dart';
 import 'package:kuanto_app/features/transactions/services/transaction_reminder_service.dart';
+import 'package:kuanto_app/features/transactions/ui/widgets/card_group_tile.dart';
+import 'package:kuanto_app/features/transactions/ui/widgets/card_statement_sheet.dart';
 import 'package:kuanto_app/features/transactions/ui/widgets/transaction_tile.dart';
+import 'package:kuanto_app/features/transactions/utils/card_transaction_grouper.dart';
 
 const List<String> _monthNames = [
   'Janeiro',
@@ -58,6 +63,9 @@ class DashboardPage extends ConsumerWidget {
     final selectedMonth = ref.watch(selectedMonthProvider);
     final isPrivate = ref.watch(privacyModeProvider);
     final transactionsAsync = ref.watch(monthTransactionsProvider);
+    final creditCards =
+        ref.watch(creditCardsProvider).valueOrNull ?? const <CreditCardItem>[];
+    final cardsById = {for (final card in creditCards) card.id: card};
     final snapshot = ref.watch(dashboardSnapshotProvider).valueOrNull;
     final cachedSnapshot =
         snapshot != null && snapshot.monthKey == monthKeyOf(selectedMonth)
@@ -142,6 +150,7 @@ class DashboardPage extends ConsumerWidget {
             context,
             ref,
             transactionsAsync,
+            cardsById: cardsById,
             isPrivate: isPrivate,
             fallback: cachedSnapshot,
           ),
@@ -371,6 +380,7 @@ class DashboardPage extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref,
     AsyncValue<List<Transaction>> transactionsAsync, {
+    required Map<String, CreditCardItem> cardsById,
     required bool isPrivate,
     List<Transaction>? fallback,
   }) {
@@ -407,8 +417,9 @@ class DashboardPage extends ConsumerWidget {
         ),
       );
     }
+    final entries = CardTransactionGrouper.group(transactions, cardsById: cardsById);
     return SliverList.separated(
-      itemCount: transactions.length,
+      itemCount: entries.length,
       separatorBuilder: (context, _) => Divider(
         height: 1,
         indent: 16,
@@ -416,18 +427,46 @@ class DashboardPage extends ConsumerWidget {
         color: context.kuanto.colors.borderSubtle,
       ),
       itemBuilder: (context, index) {
-        final transaction = transactions[index];
-        return TransactionTile(
-          transaction: transaction,
-          isPrivate: isPrivate,
-          onTap: () => openTransactionOrReceipt(
-            context,
-            ref,
-            transactionId: transaction.id,
-            receiptId: transaction.receiptId,
-          ),
-          onDelete: () => _confirmDelete(context, ref, transaction),
-        );
+        final entry = entries[index];
+        return switch (entry) {
+          SingleTransactionEntry(:final transaction) => TransactionTile(
+              transaction: transaction,
+              isPrivate: isPrivate,
+              onTap: () => openTransactionOrReceipt(
+                context,
+                ref,
+                transactionId: transaction.id,
+                receiptId: transaction.receiptId,
+              ),
+              onDelete: () => _confirmDelete(context, ref, transaction),
+            ),
+          CardGroupEntry() => CardGroupTile(
+              entry: entry,
+              isPrivate: isPrivate,
+              onTap: () => showCardStatementSheet(
+                context,
+                initialEntry: entry,
+                transactionsSelector: (sheetRef) =>
+                    sheetRef.watch(monthTransactionsProvider).valueOrNull ??
+                    fallback ??
+                    const <Transaction>[],
+                isPrivate: isPrivate,
+                onTapTransaction: (tx) => openTransactionOrReceipt(
+                  context,
+                  ref,
+                  transactionId: tx.id,
+                  receiptId: tx.receiptId,
+                ),
+                onDeleteTransaction: (tx) => _confirmDelete(context, ref, tx),
+                onOpenCardDetail: entry.card == null
+                    ? null
+                    : () => context.push(
+                          RouteNames.creditCardDetail,
+                          extra: entry.card,
+                        ),
+              ),
+            ),
+        };
       },
     );
   }
