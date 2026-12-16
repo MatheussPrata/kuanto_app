@@ -32,6 +32,7 @@ import 'package:kuanto_app/features/reports/ui/pages/reports_page.dart';
 import 'package:kuanto_app/features/sharing/provider/sharing_provider.dart';
 import 'package:kuanto_app/features/transactions/provider/transactions_provider.dart';
 import 'package:kuanto_app/features/transactions/services/transaction_reminder_service.dart';
+import 'package:kuanto_app/features/vaults/provider/vaults_provider.dart';
 
 /// Main application shell.
 ///
@@ -91,13 +92,16 @@ class _MainShellPageState extends ConsumerState<MainShellPage>
   StreamSubscription<SyncRemoteEvent>? _syncEventsSub;
   StreamSubscription<List<ConnectivityResult>>? _connectivitySub;
   Timer? _sseDebounce;
+  Timer? _syncFallbackTimer;
   DateTime? _lastResumePull;
   bool _wasOffline = false;
+  String _activeNetworkSignature = '';
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _startSyncFallbackTimer();
     _widgetActionSub =
         HomeWidgetService.instance.actions.listen(_handleWidgetAction);
     _listenSharedContent();
@@ -119,6 +123,7 @@ class _MainShellPageState extends ConsumerState<MainShellPage>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _syncFallbackTimer?.cancel();
     _sseDebounce?.cancel();
     unawaited(_syncEventsSub?.cancel());
     unawaited(_connectivitySub?.cancel());
@@ -132,6 +137,13 @@ class _MainShellPageState extends ConsumerState<MainShellPage>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (!mounted) return;
     if (state == AppLifecycleState.resumed) {
+      _startSyncFallbackTimer();
+      final client = ref.read(syncEventsClientProvider);
+      if (!client.isHealthy) {
+        client.reconnect();
+      } else {
+        client.start();
+      }
       final now = DateTime.now();
       final shouldPull = _lastResumePull == null ||
           now.difference(_lastResumePull!) >= const Duration(seconds: 3);
@@ -139,21 +151,52 @@ class _MainShellPageState extends ConsumerState<MainShellPage>
         _lastResumePull = now;
         unawaited(_onAppResumed());
       }
-      ref.read(syncEventsClientProvider).start();
     } else if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.detached) {
+      _syncFallbackTimer?.cancel();
+      _syncFallbackTimer = null;
       ref.read(syncEventsClientProvider).stop();
     }
+  }
+
+  /// Fallback leve em foreground: so age quando o SSE esta doente.
+  void _startSyncFallbackTimer() {
+    if (_syncFallbackTimer?.isActive ?? false) return;
+    _syncFallbackTimer?.cancel();
+    _syncFallbackTimer = Timer.periodic(const Duration(seconds: 45), (_) {
+      if (!mounted) return;
+      final client = ref.read(syncEventsClientProvider);
+      if (client.isHealthy) return;
+      unawaited(runDeltaSync(ref));
+      client.reconnect();
+    });
+  }
+
+  void _runSharingSyncInBackground() {
+    unawaited(() async {
+      try {
+        await runSharingSync(ref);
+      } catch (_) {}
+    }());
   }
 
   void _startRealtimeSync() {
     final client = ref.read(syncEventsClientProvider);
     _syncEventsSub ??= client.events.listen((event) {
       if (!mounted || !event.isDataChanged) return;
+      if (event.entity == 'vault') {
+        // Cofres nao dependem do delta sync: invalida ja para refletir o
+        // lancamento do parceiro/agente sem esperar pulled > 0.
+        ref
+          ..invalidate(vaultsListProvider)
+          ..invalidate(vaultDetailProvider);
+        return;
+      }
       _sseDebounce?.cancel();
       _sseDebounce = Timer(const Duration(milliseconds: 300), () {
         if (mounted) {
           unawaited(runDeltaSync(ref));
+          _runSharingSyncInBackground();
         }
       });
     });
@@ -165,12 +208,26 @@ class _MainShellPageState extends ConsumerState<MainShellPage>
       _connectivitySub =
           Connectivity().onConnectivityChanged.listen((results) {
         if (!mounted) return;
-        final isOffline = results.isEmpty ||
-            results.every((r) => r == ConnectivityResult.none);
+        final active = results
+            .where((r) => r != ConnectivityResult.none)
+            .map((r) => r.name)
+            .toList()
+          ..sort();
+        final signature = active.join(',');
+        final isOffline = active.isEmpty;
+        final wasOffline = _wasOffline;
+        final previousSignature = _activeNetworkSignature;
+
+        _activeNetworkSignature = signature;
         if (isOffline) {
           _wasOffline = true;
-        } else if (_wasOffline) {
-          _wasOffline = false;
+          return;
+        }
+
+        _wasOffline = false;
+        final networkChanged =
+            previousSignature.isNotEmpty && previousSignature != signature;
+        if (wasOffline || networkChanged) {
           unawaited(_onConnectivityRestored());
         }
       });
@@ -188,11 +245,10 @@ class _MainShellPageState extends ConsumerState<MainShellPage>
 
   Future<void> _onConnectivityRestored() async {
     try {
-      await runStartupSync(ref);
+      if (!mounted) return;
+      ref.read(syncEventsClientProvider).reconnect();
+      await runDeltaSync(ref);
       await runSharingSync(ref);
-      if (mounted) {
-        ref.read(syncEventsClientProvider).start();
-      }
     } catch (_) {}
   }
 

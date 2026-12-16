@@ -12,7 +12,9 @@ import 'package:kuanto_app/features/insights/provider/monthly_wrapped_provider.d
 import 'package:kuanto_app/features/planning/provider/planning_provider.dart';
 import 'package:kuanto_app/features/recurring/provider/recurring_provider.dart';
 import 'package:kuanto_app/features/sharing/provider/sharing_provider.dart';
+import 'package:kuanto_app/features/tags/provider/tags_provider.dart';
 import 'package:kuanto_app/features/transactions/provider/transactions_provider.dart';
+import 'package:kuanto_app/features/vaults/provider/vaults_provider.dart';
 
 /// Reuses the process-wide [SyncService] singleton so in-flight push/pull
 /// locks are shared by every repository that triggers a sync.
@@ -239,6 +241,16 @@ void invalidateSyncedData(WidgetRef ref) {
     ..invalidate(categoriesListProvider)
     ..invalidate(recurringListProvider)
     ..invalidate(goalsProvider)
-    ..invalidate(sharingConnectionProvider);
+    ..invalidate(sharingConnectionProvider)
+    ..invalidate(creditCardsProvider)
+    ..invalidate(cardSpentForMonthProvider)
+    ..invalidate(cardInvoiceAmountProvider)
+    ..invalidate(cardTransactionsProvider)
+    ..invalidate(tagsProvider)
+    ..invalidate(allTagsProvider)
+    ..invalidate(tagSummariesProvider)
+    ..invalidate(tagSummariesIncludingArchivedProvider)
+    ..invalidate(vaultsListProvider)
+    ..invalidate(vaultDetailProvider);
   invalidateTransactionMutation(ref);
 }

@@ -15,7 +15,7 @@ class DioClient {
   late final Dio dio;
   late final FlutterSecureStorage _storage;
   late final Connectivity _connectivity;
-  Future<bool>? _refreshFuture;
+  Future<_RefreshOutcome>? _refreshFuture;
 
   void init({String baseUrl = 'https://pratadev.duckdns.org/api'}) {
     _storage = SecureStorageConfig.create();
@@ -52,26 +52,36 @@ class DioClient {
   // JSON, conforme o backend). Atualiza ambos os tokens em caso de sucesso.
   // Single-flight: chamadas concorrentes reaproveitam o mesmo refresh para
   // evitar rotacionar o token duas vezes e derrubar a sessão.
-  Future<bool> refreshToken() {
+  Future<bool> refreshToken() => refreshAccessToken();
+
+  Future<bool> refreshAccessToken() async {
+    final outcome = await _refreshWithOutcome();
+    return outcome == _RefreshOutcome.success;
+  }
+
+  Future<_RefreshOutcome> _refreshWithOutcome() {
     return _refreshFuture ??= _performRefresh().whenComplete(() {
       _refreshFuture = null;
     });
   }
 
-  Future<bool> _performRefresh() async {
+  Future<_RefreshOutcome> _performRefresh() async {
     try {
       final refreshToken = await _storage.read(key: StorageKeys.refreshToken);
       // Skip refresh for guest tokens (local-only)
       if (refreshToken == null ||
           refreshToken.isEmpty ||
-          refreshToken.startsWith('guest_refresh_')) return false;
+          refreshToken.startsWith('guest_refresh_')) {
+        return _RefreshOutcome.failed;
+      }
 
       final response = await dio.post(
         ApiEndpoints.authRefresh,
         data: {'refreshToken': refreshToken},
       );
 
-      if (response.statusCode == 200) {
+      final statusCode = response.statusCode;
+      if (statusCode == 200) {
         final data = response.data?['data'];
         if (data is Map<String, dynamic>) {
           final accessToken = data['accessToken'] as String?;
@@ -83,14 +93,27 @@ class DioClient {
               await _storage.write(
                   key: StorageKeys.refreshToken, value: newRefreshToken);
             }
-            return true;
+            return _RefreshOutcome.success;
           }
         }
       }
-    } catch (_) {}
-    return false;
+      if (statusCode == 401 || statusCode == 403) {
+        return _RefreshOutcome.rejected;
+      }
+    } on DioException catch (e) {
+      final statusCode = e.response?.statusCode;
+      if (statusCode == 401 || statusCode == 403) {
+        return _RefreshOutcome.rejected;
+      }
+      return _RefreshOutcome.failed;
+    } catch (_) {
+      return _RefreshOutcome.failed;
+    }
+    return _RefreshOutcome.failed;
   }
 }
+
+enum _RefreshOutcome { success, rejected, failed }
 
 class _AuthInterceptor extends Interceptor {
   final DioClient _client;
@@ -138,8 +161,8 @@ class _AuthInterceptor extends Interceptor {
         handler.next(err);
         return;
       }
-      final refreshed = await _client.refreshToken();
-      if (refreshed) {
+      final outcome = await _client._refreshWithOutcome();
+      if (outcome == _RefreshOutcome.success) {
         final newAccessToken =
             await _client._storage.read(key: StorageKeys.accessToken);
         err.requestOptions.headers['Authorization'] = 'Bearer $newAccessToken';
@@ -155,9 +178,7 @@ class _AuthInterceptor extends Interceptor {
       }
       // Only wipe session if refresh token was explicitly rejected (401/403)
       // from /auth/refresh. Network/timeout/5xx errors keep session intact.
-      final refreshResponse = err.response;
-      if (refreshResponse?.statusCode == 401 ||
-          refreshResponse?.statusCode == 403) {
+      if (outcome == _RefreshOutcome.rejected) {
         await _client._storage.deleteAll();
       }
     }

@@ -118,6 +118,12 @@ class SyncService {
   /// Evita dois pulls simultaneos (abertura + evento SSE + resumed).
   Future<SyncOutcome>? _runningPull;
 
+  /// Marca que um pull foi pedido enquanto outro ainda estava em curso.
+  ///
+  /// Assim um evento SSE que chegue durante um pull nao e descartado: o pull
+  /// em curso e repetido uma vez terminado.
+  bool _pendingPull = false;
+
   String _cursorKey(String userId) => 'sync_last_pull_$userId';
 
   Future<String?> _readCursor(String userId) async {
@@ -564,7 +570,11 @@ class SyncService {
   /// grava o `serverTime` para os proximos deltas serem instantaneos.
   Future<SyncOutcome> pullDelta() {
     final running = _runningPull;
-    if (running != null) return running;
+    if (running != null) {
+      // Ja existe um pull em curso: pede para repetir assim que terminar.
+      _pendingPull = true;
+      return running;
+    }
 
     final future = _pullDeltaOnce();
     _runningPull = future;
@@ -572,6 +582,8 @@ class SyncService {
   }
 
   Future<SyncOutcome> _pullDeltaOnce() async {
+    _pendingPull = false;
+
     if (await isGuestMode()) {
       return const SyncOutcome(
         skipped: true,
@@ -580,8 +592,29 @@ class SyncService {
     }
 
     final userId = await currentUserId();
-    final since = await _readCursor(userId);
-    return _pullFromServer(userId: userId, since: since);
+
+    var totalPulled = 0;
+    SyncOutcome? last;
+    // Seguranca: no maximo 3 pulls consecutivos, mesmo que cheguem mais
+    // eventos durante a repeticao.
+    for (var attempt = 0; attempt < 3; attempt++) {
+      _pendingPull = false;
+      final since = await _readCursor(userId);
+      last = await _pullFromServer(userId: userId, since: since);
+      totalPulled += last.pulled;
+      if (!_pendingPull) break;
+    }
+    _pendingPull = false;
+
+    final base = last ?? const SyncOutcome();
+    return SyncOutcome(
+      pushed: base.pushed,
+      pulled: totalPulled,
+      failed: base.failed,
+      skipped: base.skipped,
+      offline: base.offline,
+      message: base.message,
+    );
   }
 
   /// Baixa os dados do utilizador a partir do servidor.

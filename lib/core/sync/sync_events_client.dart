@@ -117,11 +117,13 @@ class SyncEventsClient {
   SyncEventsClient({
     DioClient? dioClient,
     FlutterSecureStorage? storage,
+    this.watchdogTimeout = const Duration(seconds: 45),
   })  : _dioClient = dioClient ?? DioClient(),
         _storage = storage ?? SecureStorageConfig.create();
 
   final DioClient _dioClient;
   final FlutterSecureStorage _storage;
+  final Duration watchdogTimeout;
 
   final StreamController<SyncRemoteEvent> _eventsController =
       StreamController<SyncRemoteEvent>.broadcast();
@@ -132,12 +134,21 @@ class SyncEventsClient {
   bool _disposed = false;
   bool _connecting = false;
   int _attempt = 0;
+  int _generation = 0;
+  DateTime? _lastActivityAt;
   CancelToken? _cancelToken;
   Timer? _reconnectTimer;
+  Timer? _watchdogTimer;
 
   Stream<SyncRemoteEvent> get events => _eventsController.stream;
 
   bool get isActive => _active;
+
+  bool get isHealthy =>
+      _active &&
+      _lastActivityAt != null &&
+      DateTime.now().difference(_lastActivityAt!) <
+          watchdogTimeout + const Duration(seconds: 10);
 
   void start() {
     if (_disposed || _active) return;
@@ -147,11 +158,32 @@ class SyncEventsClient {
   }
 
   void stop() {
+    _generation++;
     _active = false;
+    _connecting = false;
+    _lastActivityAt = null;
+    _watchdogTimer?.cancel();
+    _watchdogTimer = null;
     _reconnectTimer?.cancel();
     _reconnectTimer = null;
     _cancelToken?.cancel('stopped');
     _cancelToken = null;
+  }
+
+  void reconnect() {
+    if (_disposed) return;
+    _generation++;
+    _watchdogTimer?.cancel();
+    _watchdogTimer = null;
+    _reconnectTimer?.cancel();
+    _reconnectTimer = null;
+    _cancelToken?.cancel('SSE reconnect');
+    _cancelToken = null;
+    _connecting = false;
+    _active = true;
+    _attempt = 0;
+    _lastActivityAt = null;
+    unawaited(_connect());
   }
 
   void dispose() {
@@ -175,22 +207,39 @@ class SyncEventsClient {
     }
   }
 
+  void _touchActivity() {
+    _lastActivityAt = DateTime.now();
+    _watchdogTimer?.cancel();
+    final generation = _generation;
+    _watchdogTimer = Timer(watchdogTimeout, () {
+      if (generation != _generation || !_active || _disposed) return;
+      _cancelToken?.cancel('SSE watchdog timeout');
+    });
+  }
+
   Future<void> _connect() async {
     if (!_active || _disposed || _connecting) return;
+    final generation = _generation;
     _connecting = true;
+    CancelToken? cancelToken;
+    Duration? reconnectDelay;
 
     try {
       if (!await _hasValidSession()) {
-        _active = false;
+        if (generation == _generation) {
+          _active = false;
+        }
         return;
       }
+      if (generation != _generation || !_active || _disposed) return;
 
-      final cancelToken = CancelToken();
-      _cancelToken = cancelToken;
+      final token = CancelToken();
+      cancelToken = token;
+      _cancelToken = token;
 
       final response = await _dioClient.dio.get<ResponseBody>(
         ApiEndpoints.syncEvents,
-        cancelToken: cancelToken,
+        cancelToken: token,
         options: Options(
           responseType: ResponseType.stream,
           receiveTimeout: Duration.zero,
@@ -201,15 +250,18 @@ class SyncEventsClient {
         ),
       );
 
+      if (generation != _generation || !_active || _disposed) return;
+
       final body = response.data;
       if (body == null) {
-        _scheduleReconnect();
         return;
       }
 
+      _touchActivity();
       final parser = SseFrameParser();
       await for (final chunk in body.stream.cast<List<int>>().transform(utf8.decoder)) {
-        if (!_active || _disposed) break;
+        if (generation != _generation || !_active || _disposed) break;
+        _touchActivity();
         final parsedEvents = parser.addChunk(chunk);
         for (final ev in parsedEvents) {
           if (ev.isConnected) {
@@ -220,34 +272,58 @@ class SyncEventsClient {
         }
       }
     } on DioException catch (e) {
-      if (CancelToken.isCancel(e)) {
-        return;
-      }
-      // Se 401 mesmo após tentativa de refresh do interceptor, pausa SSE.
+      if (generation != _generation || !_active || _disposed) return;
+      if (CancelToken.isCancel(e)) return;
+      // 401: tenta renovar o access token antes de desistir da sessão.
       if (e.response?.statusCode == 401) {
-        _active = false;
-        return;
+        final refreshed = await _dioClient.refreshAccessToken();
+        if (generation != _generation || !_active || _disposed) return;
+        if (refreshed) {
+          _attempt = 0;
+          reconnectDelay = const Duration(seconds: 1);
+          return;
+        }
+        // Só encerra a sessão se não houver mais token salvo no storage.
+        final hasSession = await _hasValidSession();
+        if (generation != _generation || !_active || _disposed) return;
+        if (!hasSession) {
+          _active = false;
+          return;
+        }
+        // Falha transitória no refresh: continua tentando com backoff.
       }
     } catch (_) {
       // Queda de rede ou socket fechado: tenta reconectar com backoff.
     } finally {
-      _connecting = false;
-      _cancelToken = null;
-      if (_active && !_disposed) {
-        _scheduleReconnect();
+      if (generation == _generation) {
+        _connecting = false;
+        if (identical(_cancelToken, cancelToken)) {
+          _cancelToken = null;
+        }
+        _watchdogTimer?.cancel();
+        _watchdogTimer = null;
+        if (_active && !_disposed) {
+          _scheduleReconnect(delay: reconnectDelay);
+        }
       }
     }
   }
 
-  void _scheduleReconnect() {
+  void _scheduleReconnect({Duration? delay}) {
     if (!_active || _disposed) return;
     _reconnectTimer?.cancel();
-    final delaySec =
-        _backoffSeconds[_attempt.clamp(0, _backoffSeconds.length - 1)];
-    if (_attempt < _backoffSeconds.length - 1) {
-      _attempt++;
+    final Duration reconnectDelay;
+    if (delay != null) {
+      reconnectDelay = delay;
+    } else {
+      final delaySec =
+          _backoffSeconds[_attempt.clamp(0, _backoffSeconds.length - 1)];
+      if (_attempt < _backoffSeconds.length - 1) {
+        _attempt++;
+      }
+      reconnectDelay = Duration(seconds: delaySec);
     }
-    _reconnectTimer = Timer(Duration(seconds: delaySec), () {
+    _reconnectTimer = Timer(reconnectDelay, () {
       if (_active && !_disposed) {
         unawaited(_connect());
       }
