@@ -67,30 +67,24 @@ class CardGroupTile extends StatelessWidget {
           ),
         ],
       ),
-      title: Row(
-        children: [
-          Flexible(
-            child: Text(
-              entry.displayName,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: k.typography.labelLg.copyWith(
-                color: c.textPrimary,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-          if (lastFourDigits != null)
-            Text(
-              ' •••• $lastFourDigits',
-              style: k.typography.bodySm.copyWith(color: c.textTertiary),
-            ),
-        ],
+      title: Text(
+        entry.displayName,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: k.typography.labelLg.copyWith(
+          color: c.textPrimary,
+          fontWeight: FontWeight.w600,
+        ),
       ),
       subtitle: Text(
-        '${DateFormatter.formatDayMonthYear(entry.latestDate)} • '
-        '${entry.count == 1 ? '1 compra' : '${entry.count} compras'} • '
-        'Ver extrato',
+        [
+          if (lastFourDigits != null) '•••• $lastFourDigits',
+          DateFormatter.formatDayMonthYear(entry.latestDate),
+          entry.count == 1 ? '1 compra' : '${entry.count} compras',
+          'Ver extrato',
+        ].join(' • '),
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
         style: k.typography.bodySm.copyWith(color: c.textSecondary),
       ),
       trailing: Row(
