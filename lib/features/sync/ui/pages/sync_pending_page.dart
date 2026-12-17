@@ -80,7 +80,9 @@ class _SyncPendingPageState extends ConsumerState<SyncPendingPage> {
                     Icon(Icons.pending_actions_outlined, color: c.brandPrimary),
                     const SizedBox(width: 8),
                     Text(
-                      '${items.length} item${items.length == 1 ? '' : 's'} pendente${items.length == 1 ? '' : 's'}',
+                      items.length == 1
+                          ? '1 item pendente'
+                          : '${items.length} itens pendentes',
                       style: k.typography.bodyMd.copyWith(color: c.textPrimary),
                     ),
                   ],
