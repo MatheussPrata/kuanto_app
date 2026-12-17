@@ -60,8 +60,8 @@ final syncStatusProvider = StateProvider<SyncStatusState>(
 
 /// Sincronizacao automatica disparada ao abrir a app (offline-first).
 ///
-/// 1. envia o que ficou pendente de sessoes anteriores;
-/// 2. baixa em delta (`?since=`) novidades do servidor (ex.: lancamentos via MCP);
+/// 1. baixa em delta (`?since=`) novidades do servidor (ex.: lancamentos via MCP);
+/// 2. envia o que ficou pendente de sessoes anteriores;
 /// 3. invalida providers somente se algo realmente chegou (`pulled > 0`);
 /// 4. atualiza [syncStatusProvider] para exibir status real (syncing/synced/offline/error).
 Future<SyncOutcome> runStartupSync(WidgetRef ref) async {
@@ -72,8 +72,8 @@ Future<SyncOutcome> runStartupSync(WidgetRef ref) async {
   try {
     final service = ref.read(syncServiceProvider);
 
-    final pushed = await service.push();
     final pulled = await service.pullDelta();
+    final pushed = await service.push();
 
     if (pulled.pulled > 0) {
       invalidateSyncedData(ref);
@@ -84,7 +84,7 @@ Future<SyncOutcome> runStartupSync(WidgetRef ref) async {
       pulled: pulled.pulled,
       failed: pushed.failed + pulled.failed,
       offline: pulled.offline && pushed.offline,
-      message: pulled.message,
+      message: pulled.message ?? pushed.message,
     );
 
     if (outcome.failed > 0) {
@@ -167,8 +167,8 @@ Future<SyncOutcome> runFullRestore(WidgetRef ref) async {
   try {
     final service = ref.read(syncServiceProvider);
 
-    final pushed = await service.push();
     final restored = await service.restore();
+    final pushed = await service.push();
 
     if (restored.hasChanges || pushed.hasChanges) {
       invalidateSyncedData(ref);
@@ -179,7 +179,7 @@ Future<SyncOutcome> runFullRestore(WidgetRef ref) async {
       pulled: restored.pulled,
       failed: pushed.failed + restored.failed,
       offline: restored.offline,
-      message: restored.message,
+      message: restored.message ?? pushed.message,
     );
 
     if (outcome.failed > 0) {

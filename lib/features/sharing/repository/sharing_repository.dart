@@ -304,6 +304,7 @@ class SharingRepository {
             creditCardId: Value(json['creditCardId'] as String?),
             paymentMethod: Value(json['paymentMethod'] as String? ?? ''),
             isExpense: Value(json['isExpense'] as bool? ?? true),
+            isPaid: Value(json['isPaid'] as bool? ?? true),
             isInstallment: Value(json['isInstallment'] as bool? ?? false),
             installmentNumber: Value(json['installmentNumber'] as int? ?? 1),
             totalInstallments: Value(json['totalInstallments'] as int? ?? 1),

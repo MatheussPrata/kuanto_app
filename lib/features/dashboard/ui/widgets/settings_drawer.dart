@@ -13,6 +13,7 @@ import 'package:kuanto_app/features/capture_notifications/provider/captured_tran
 import 'package:kuanto_app/features/navigation/provider/navigation_provider.dart';
 import 'package:kuanto_app/features/settings/ui/widgets/theme_color_picker.dart';
 import 'package:kuanto_app/features/sharing/provider/sharing_provider.dart';
+import 'package:kuanto_app/features/sync/ui/pages/sync_pending_page.dart';
 
 /// Drawer de configurações que abre a partir do menu hambúrguer no Dashboard.
 class SettingsDrawer extends ConsumerWidget {
@@ -309,6 +310,19 @@ class SettingsDrawer extends ConsumerWidget {
                         );
                       }
                     },
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(Icons.pending_actions_outlined),
+                    title: const Text('Pendências de sync'),
+                    subtitle: const Text(
+                        'Ver itens locais pendentes e conflitos'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const SyncPendingPage(),
+                      ),
+                    ),
                   ),
                   const Divider(height: 1),
                   ListTile(

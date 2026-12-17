@@ -13,6 +13,19 @@ import 'package:kuanto_app/core/database/app_database.dart' as db;
 import 'package:kuanto_app/core/storage/secure_storage_config.dart';
 import 'package:kuanto_app/features/transactions/services/transaction_reminder_service.dart';
 
+/// Item pendente/conflito reportado na ultima sincronizacao.
+class SyncPendingIssue {
+  const SyncPendingIssue({
+    required this.entityType,
+    required this.id,
+    required this.reason,
+  });
+
+  final String entityType;
+  final String id;
+  final String reason;
+}
+
 /// Resultado de uma sincronizacao/restauracao com o servidor.
 class SyncOutcome {
   const SyncOutcome({
@@ -84,6 +97,8 @@ class SyncService {
     return _instance;
   }
 
+  static SyncService get instance => _instance;
+
   SyncService._internal()
       : _dioClient = DioClient(),
         _db = db.AppDatabase(),
@@ -123,6 +138,11 @@ class SyncService {
   /// Assim um evento SSE que chegue durante um pull nao e descartado: o pull
   /// em curso e repetido uma vez terminado.
   bool _pendingPull = false;
+
+  /// Ultimos conflitos/falhas reportados por um push.
+  List<SyncPendingIssue> _lastIssues = const [];
+
+  List<SyncPendingIssue> get lastIssues => List.unmodifiable(_lastIssues);
 
   String _cursorKey(String userId) => 'sync_last_pull_$userId';
 
@@ -350,6 +370,28 @@ class SyncService {
           for (final id in data['failedIds'] as List) id.toString()
       };
 
+      final issues = <SyncPendingIssue>[
+        if (data is Map && data['failedIds'] is List)
+          for (final id in data['failedIds'] as List)
+            SyncPendingIssue(
+              entityType: 'unknown',
+              id: id.toString(),
+              reason: 'rejected_by_server',
+            ),
+        if (data is Map && data['conflicts'] is List)
+          for (final item in data['conflicts'] as List)
+            if (item is Map)
+              SyncPendingIssue(
+                entityType: item['entityType']?.toString() ?? 'unknown',
+                id: item['id']?.toString() ?? '',
+                reason: item['reason']?.toString() ?? 'conflict',
+              ),
+      ];
+      for (final issue in issues) {
+        if (issue.id.isNotEmpty) failedIds.add(issue.id);
+      }
+      _lastIssues = issues;
+
       await _markCategoriesSynced(unsyncedCategories, failedIds);
       await _markSubcategoriesSynced(unsyncedSubcategories, failedIds);
       await _markCreditCardsSynced(unsyncedCreditCards, failedIds);
@@ -376,8 +418,14 @@ class SyncService {
         ...unsyncedAlerts.map((a) => a.id),
       ];
       final rejected = sent.where(failedIds.contains).length;
+      final extraConflicts = issues
+          .where((issue) =>
+              issue.id.isNotEmpty &&
+              !sent.contains(issue.id) &&
+              failedIds.contains(issue.id))
+          .length;
       pushed += sent.length - rejected;
-      failed += rejected;
+      failed += rejected + extraConflicts;
     } on DioException {
       return SyncOutcome(
         pushed: pushed,
@@ -667,6 +715,7 @@ class SyncService {
       for (final t in tombstones) '${t.entityType}:${t.remoteId}'
     };
 
+    var hadSkippedItems = false;
     var pulled = 0;
     pulled += await _restoreCategories(data['categories'], userId, blocked);
     pulled +=
@@ -683,12 +732,72 @@ class SyncService {
     pulled += await _restoreBudgetAlerts(data['budgetAlerts'], blocked);
     pulled += await _applyRemoteDeletions(data['deletions']);
 
-    await _saveCursor(userId, data['serverTime']?.toString());
+    hadSkippedItems = hadSkippedItems ||
+        await _hasPendingLocalConflict(data, blocked) ||
+        _hasBlockedRemoteItem(data, blocked);
+    if (!hadSkippedItems) {
+      await _saveCursor(userId, data['serverTime']?.toString());
+    }
 
     // Num aparelho novo ou apos novos lancamentos os lembretes sao reagendados.
     if (pulled > 0) await _rescheduleRestoredReminders();
 
-    return SyncOutcome(pulled: pulled);
+    return SyncOutcome(
+      pulled: pulled,
+      skipped: hadSkippedItems,
+      message: hadSkippedItems
+          ? 'Itens pulados: versao local pendente. Tente sincronizar novamente.'
+          : null,
+    );
+  }
+
+  Future<bool> _hasPendingLocalConflict(
+    Map<String, dynamic> data,
+    Set<String> blocked,
+  ) async {
+    final raw = data['transactions'];
+    if (raw is! List) return false;
+    final ids = <String>{
+      for (final item in raw)
+        if (item is Map && item['id']?.toString().isNotEmpty == true)
+          item['id']!.toString(),
+    };
+    if (ids.isEmpty) return false;
+      final rows = await (_db.select(_db.transactions)
+            ..where((t) => t.isSynced.equals(false) & t.id.isIn(ids)))
+          .get();
+    return rows.any((row) => !blocked.contains('transaction:${row.id}'));
+  }
+
+  bool _hasBlockedRemoteItem(
+    Map<String, dynamic> data,
+    Set<String> blocked,
+  ) {
+    const sections = <String, String>{
+      'categories': 'category',
+      'subcategories': 'subcategory',
+      'creditCards': 'creditCard',
+      'tags': 'tag',
+      'transactions': 'transaction',
+      'receipts': 'receipt',
+      'recurringTransactions': 'recurring',
+      'budgetPlans': 'budgetPlan',
+      'goals': 'goal',
+      'appSettings': 'appSetting',
+      'budgetAlerts': 'budgetAlert',
+    };
+    for (final entry in sections.entries) {
+      final raw = data[entry.key];
+      if (raw is! List) continue;
+      for (final item in raw) {
+        if (item is! Map) continue;
+        final id = item['id']?.toString() ?? item['key']?.toString();
+        if (id != null && id.isNotEmpty && blocked.contains('${entry.value}:$id')) {
+          return true;
+        }
+      }
+    }
+    return false;
   }
 
   Future<int> _restoreCategories(
@@ -1463,6 +1572,7 @@ class SyncService {
         'tagId': t.tagId,
         'createdAt': _utcIso(t.createdAt),
         'updatedAt': _utcIso(t.updatedAt),
+        'baseUpdatedAt': _utcIso(t.updatedAt),
       };
 
   Map<String, dynamic> _receiptToJson(
@@ -1484,6 +1594,7 @@ class SyncService {
         'rawUrl': r.rawUrl,
         'createdAt': _utcIso(r.createdAt),
         'updatedAt': _utcIso(r.updatedAt ?? r.createdAt),
+        'baseUpdatedAt': _utcIso(r.updatedAt ?? r.createdAt),
         'items': [
           for (final item in items)
             {
@@ -1536,6 +1647,7 @@ class SyncService {
         'notifications': _decodeJson(p.notificationsJson, fallback: const {}),
         'createdAt': _utcIso(p.createdAt),
         'updatedAt': _utcIso(p.updatedAt),
+        'baseUpdatedAt': _utcIso(p.updatedAt),
       };
 
   Map<String, dynamic> _goalToJson(db.Goal g) => {
@@ -1548,6 +1660,7 @@ class SyncService {
         'isArchived': g.isArchived,
         'createdAt': _utcIso(g.createdAt),
         'updatedAt': _utcIso(g.updatedAt ?? g.createdAt),
+        'baseUpdatedAt': _utcIso(g.updatedAt ?? g.createdAt),
       };
 
   Map<String, dynamic> _tagToJson(db.Tag t) => {
@@ -1562,6 +1675,7 @@ class SyncService {
         'isArchived': t.isArchived,
         'createdAt': _utcIso(t.createdAt),
         'updatedAt': _utcIso(t.updatedAt),
+        'baseUpdatedAt': _utcIso(t.updatedAt),
       };
 
   Map<String, dynamic> _appSettingToJson(db.AppSetting s) => {
