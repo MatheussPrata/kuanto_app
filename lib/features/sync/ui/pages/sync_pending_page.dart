@@ -78,6 +78,8 @@ class _SyncPendingPageState extends ConsumerState<SyncPendingPage> {
     final pendingAsync = ref.watch(_syncPendingProvider(_reloadToken));
     final syncStatus = ref.watch(syncStatusProvider);
     final lastSync = syncStatus.lastSyncedAt ?? SyncService.instance.lastSuccessfulSyncAt;
+    final reconcileWarning = SyncService.instance.lastReconcileWarning;
+    final reconcileInfo = SyncService.instance.lastReconcileInfo;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Pendências de sync')),
@@ -94,10 +96,15 @@ class _SyncPendingPageState extends ConsumerState<SyncPendingPage> {
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
                   children: [
+                    if (reconcileWarning != null) ...[
+                      _ReconcileWarningCard(message: reconcileWarning),
+                      const SizedBox(height: 16),
+                    ],
                     _SummaryCard(
                       lastSyncLabel: _formatDateTime(lastSync),
                       pendingCount: pending.length,
                       conflictCount: conflicts.length,
+                      reconcileInfo: reconcileInfo,
                     ),
                     const SizedBox(height: 16),
                     if (items.isEmpty)
@@ -168,16 +175,51 @@ String _formatDateTime(DateTime? value) {
   return '${two(local.day)}/${two(local.month)}/${local.year} ${two(local.hour)}:${two(local.minute)}';
 }
 
+class _ReconcileWarningCard extends StatelessWidget {
+  const _ReconcileWarningCard({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = context.kuanto;
+    final c = k.colors;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: c.warningContainer,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: c.warning),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.warning_amber_outlined, color: c.warning, size: 24),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              message,
+              style: k.typography.bodyMd.copyWith(color: c.warning),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _SummaryCard extends StatelessWidget {
   const _SummaryCard({
     required this.lastSyncLabel,
     required this.pendingCount,
     required this.conflictCount,
+    this.reconcileInfo,
   });
 
   final String lastSyncLabel;
   final int pendingCount;
   final int conflictCount;
+  final String? reconcileInfo;
 
   @override
   Widget build(BuildContext context) {
@@ -233,6 +275,13 @@ class _SummaryCard extends StatelessWidget {
               ),
             ],
           ),
+          if (reconcileInfo != null) ...[
+            const SizedBox(height: 12),
+            Text(
+              reconcileInfo!,
+              style: k.typography.caption.copyWith(color: c.textSecondary),
+            ),
+          ],
         ],
       ),
     );
@@ -425,7 +474,7 @@ class _ActionBar extends StatelessWidget {
               child: FilledButton.icon(
                 onPressed: busy ? null : onSyncNow,
                 icon: const Icon(Icons.sync),
-                label: const Text('Sincronizar agora'),
+                label: const Text('Sincronizar e reconciliar'),
               ),
             ),
           ],

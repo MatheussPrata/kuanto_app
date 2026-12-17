@@ -89,10 +89,23 @@ class SyncService {
 
   List<SyncPendingIssue> get lastIssues => List.unmodifiable(_lastIssues);
 
+  /// Resultado da ultima reconciliacao de orfaos.
+  ///
+  /// Quando a trava anti-faxina bloqueia a remocao, [lastReconcileWarning]
+  /// fica preenchido para a UI nunca falhar em silencio.
+  String? _lastReconcileWarning;
+  String? get lastReconcileWarning => _lastReconcileWarning;
+
+  String? _lastReconcileInfo;
+  String? get lastReconcileInfo => _lastReconcileInfo;
+
   /// Momento da ultima sincronizacao concluida sem falhas e com rede.
   DateTime? _lastSuccessfulSyncAt;
 
   DateTime? get lastSuccessfulSyncAt => _lastSuccessfulSyncAt;
+
+  /// Marca, por utilizador, que a reconciliacao completa de orfaos ja correu.
+  static const String _reconcileDonePrefix = 'sync_full_reconcile_v1_';
 
   String _cursorKey(String userId) => 'sync_last_pull_$userId';
 
@@ -137,6 +150,23 @@ class SyncService {
     final query = _db.selectOnly(_db.transactions)..addColumns([count]);
     final row = await query.getSingle();
     return row.read(count) ?? 0;
+  }
+
+  /// Indica se esta abertura deve forcar um pull completo com reconciliacao.
+  ///
+  /// A reconciliacao de orfaos so precisa de correr uma vez por utilizador
+  /// apos a atualizacao; depois disso o delta (`?since=`) volta a ser usado.
+  Future<bool> needsOneTimeFullReconcile() async {
+    if (await isGuestMode()) return false;
+    final userId = await currentUserId();
+    if (userId.isEmpty) return false;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final done = prefs.getBool('$_reconcileDonePrefix$userId') ?? false;
+      return !done;
+    } catch (_) {
+      return false;
+    }
   }
 
   // -------------------------------------------------------------------- push
@@ -610,6 +640,17 @@ class SyncService {
     );
   }
 
+  /// Pull disparado na abertura da app.
+  ///
+  /// Na primeira abertura apos atualizar faz um pull completo
+  /// ([restore]) para reconciliar orfaos; nas seguintes usa o delta rapido.
+  Future<SyncOutcome> pullForStartup() async {
+    if (await needsOneTimeFullReconcile()) {
+      return restore(onlyIfEmpty: false);
+    }
+    return pullDelta();
+  }
+
   /// Baixa os dados do utilizador a partir do servidor.
   ///
   /// [onlyIfEmpty] evita sobrepor dados locais quando o aparelho ja tem
@@ -685,6 +726,7 @@ class SyncService {
                 (t) => t.isSynced.equals(true) & t.partnerSynced.equals(false)))
           .get();
 
+      var removedCount = 0;
       if (syncedLocal.isNotEmpty) {
         if (remoteIds.isEmpty) {
           reconcileWarning =
@@ -702,15 +744,34 @@ class SyncService {
           } else if (toDelete.isNotEmpty) {
             await _db.backupLocalDatabase(suffix: 'pre_reconcile');
             for (final t in toDelete) {
-              pulled += await (_db.delete(_db.transactions)
+              final removed = await (_db.delete(_db.transactions)
                     ..where((r) =>
                         r.id.equals(t.id) &
                         r.isSynced.equals(true) &
                         r.partnerSynced.equals(false)))
                   .go();
+              removedCount += removed;
+              pulled += removed;
             }
           }
         }
+      }
+
+      if (reconcileWarning != null) {
+        // Trava anti-faxina ativa: avisa a UI e NAO marca como concluido,
+        // para tentar de novo na proxima abertura.
+        _lastReconcileWarning = reconcileWarning;
+        _lastReconcileInfo = null;
+      } else {
+        _lastReconcileWarning = null;
+        _lastReconcileInfo = removedCount > 0
+            ? 'Reconciliacao concluida: $removedCount item(ns) orfao(s) '
+                'removido(s) com backup previo.'
+            : 'Reconciliacao concluida: base local alinhada ao servidor.';
+        try {
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.setBool('$_reconcileDonePrefix$userId', true);
+        } catch (_) {}
       }
     }
 

@@ -72,7 +72,7 @@ Future<SyncOutcome> runStartupSync(WidgetRef ref) async {
   try {
     final service = ref.read(syncServiceProvider);
 
-    final pulled = await service.pullDelta();
+    final pulled = await service.pullForStartup();
     final pushed = await service.push();
 
     if (pulled.pulled > 0) {
@@ -106,6 +106,17 @@ Future<SyncOutcome> runStartupSync(WidgetRef ref) async {
         status: SyncConnectionState.synced,
         lastSyncedAt: DateTime.now(),
       );
+    }
+
+    // A trava anti-faxina nunca pode falhar em silencio.
+    final reconcileWarning = service.lastReconcileWarning;
+    if (reconcileWarning != null) {
+      ref.read(syncStatusProvider.notifier).state = ref
+          .read(syncStatusProvider)
+          .copyWith(
+            status: SyncConnectionState.error,
+            message: reconcileWarning,
+          );
     }
 
     return outcome;

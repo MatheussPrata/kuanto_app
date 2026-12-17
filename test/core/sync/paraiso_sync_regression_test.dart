@@ -217,6 +217,129 @@ void main() {
       final all = await db.select(db.transactions).get();
       expect(all, hasLength(10));
     });
+
+    test(
+        'pullForStartup na 1a abertura apos atualizar faz full pull e reconcilia orfao; depois volta ao delta',
+        () async {
+      SharedPreferences.setMockInitialValues({
+        'sync_last_pull_user-1': '2026-12-17T16:47:44Z',
+      });
+      when(() => storage.read(key: StorageKeys.userId))
+          .thenAnswer((_) async => 'user-1');
+
+      // 9 transações sincronizadas intactas
+      for (var i = 1; i <= 9; i++) {
+        await db.into(db.transactions).insert(
+              TransactionsCompanion.insert(
+                id: 'tx-$i',
+                userId: 'user-1',
+                amount: i.toDouble(),
+                description: 'Transação $i',
+                date: DateTime(2026, 12, i),
+                createdAt: DateTime(2026, 12, 1),
+                updatedAt: DateTime(2026, 12, 1),
+                isSynced: const Value(true),
+              ),
+            );
+      }
+      // órfão local (ID antigo) substituído no servidor
+      await db.into(db.transactions).insert(
+            TransactionsCompanion.insert(
+              id: 'old-paraiso-6',
+              userId: 'user-1',
+              amount: 29.17,
+              description: 'PARAISO DAS CAMAS (6/12)',
+              date: DateTime(2026, 12, 19),
+              createdAt: DateTime(2026, 6, 1),
+              updatedAt: DateTime(2026, 12, 1),
+              isSynced: const Value(true),
+            ),
+          );
+
+      final serverTransactions = <Map<String, dynamic>>[
+        for (var i = 1; i <= 9; i++)
+          {
+            'id': 'tx-$i',
+            'userId': 'user-1',
+            'amount': i.toDouble(),
+            'description': 'Transação $i',
+            'date': '2026-12-${i.toString().padLeft(2, '0')}T00:00:00.000Z',
+            'isExpense': true,
+            'createdAt': '2026-12-01T00:00:00.000Z',
+            'updatedAt': '2026-12-01T00:00:00.000Z',
+          },
+        {
+          'id': '81e6e41c-582a-4e2f-b926-8897368f2bac',
+          'userId': 'user-1',
+          'amount': 350.00,
+          'description': 'PARAISO DAS CAMAS (6/12)',
+          'date': '2026-12-20T00:00:00.000Z',
+          'isExpense': true,
+          'createdAt': '2026-06-01T00:00:00.000Z',
+          'updatedAt': '2026-12-20T12:00:00.000Z',
+        },
+      ];
+
+      final queryParameters = <Map<String, dynamic>?>[];
+      when(() => dio.get(any(), queryParameters: any(named: 'queryParameters')))
+          .thenAnswer((invocation) async {
+        queryParameters.add(
+          invocation.namedArguments[#queryParameters] as Map<String, dynamic>?,
+        );
+        return _ok(
+          {
+            'data': {
+              'incremental': false,
+              'serverTime': '2026-12-17T17:00:00.000Z',
+              'transactions': serverTransactions,
+            }
+          },
+          ApiEndpoints.sync,
+        );
+      });
+
+      await service.pullForStartup();
+
+      // 1) Na 1a abertura apos atualizar: GET /api/sync SEM 'since' (full pull).
+      expect(queryParameters, hasLength(1));
+      expect(
+        queryParameters.first == null ||
+            !queryParameters.first!.containsKey('since'),
+        isTrue,
+      );
+
+      // 2) Orfao removido, substituto presente e as 9 intactas.
+      final old = await (db.select(db.transactions)
+            ..where((t) => t.id.equals('old-paraiso-6')))
+          .get();
+      expect(old, isEmpty);
+
+      final replacement = await (db.select(db.transactions)
+            ..where((t) =>
+                t.id.equals('81e6e41c-582a-4e2f-b926-8897368f2bac')))
+          .getSingle();
+      expect(replacement.amount, 350.00);
+      expect(replacement.date, DateTime(2026, 12, 20));
+
+      for (var i = 1; i <= 9; i++) {
+        final tx = await (db.select(db.transactions)
+              ..where((t) => t.id.equals('tx-$i')))
+            .getSingle();
+        expect(tx.amount, i.toDouble());
+      }
+      expect(await db.select(db.transactions).get(), hasLength(10));
+
+      // 3) Sem bloqueio: warning nulo e info regista a remocao.
+      expect(service.lastReconcileWarning, isNull);
+      expect(service.lastReconcileInfo, isNotNull);
+      expect(service.lastReconcileInfo, contains('removido'));
+
+      // 4) 2a abertura ja usa GET /api/sync?since=... (delta rapido normal).
+      await service.pullForStartup();
+      expect(queryParameters, hasLength(2));
+      expect(queryParameters[1], isNotNull);
+      expect(queryParameters[1]!['since'], '2026-12-17T17:00:00.000Z');
+    });
   });
 
   group('Trava anti-faxina', () {
@@ -291,6 +414,8 @@ void main() {
       expect(all, hasLength(10));
       final msgEmpty = (outcomeEmpty.message ?? '').toLowerCase();
       expect(msgEmpty.contains('segur') || msgEmpty.contains('bloque') || msgEmpty.contains('faxina'), isTrue);
+      expect(service.lastReconcileWarning, isNotNull);
+      expect(service.lastReconcileWarning!.toLowerCase(), contains('bloque'));
       for (var i = 1; i <= 10; i++) {
         final tx = await (db.select(db.transactions)
               ..where((t) => t.id.equals('keep-$i')))
@@ -303,6 +428,8 @@ void main() {
       expect(all, hasLength(10));
       final msgPartial = (outcomePartial.message ?? '').toLowerCase();
       expect(msgPartial.contains('segur') || msgPartial.contains('bloque') || msgPartial.contains('faxina'), isTrue);
+      expect(service.lastReconcileWarning, isNotNull);
+      expect(service.lastReconcileWarning!.toLowerCase(), contains('bloque'));
       for (var i = 1; i <= 10; i++) {
         final tx = await (db.select(db.transactions)
               ..where((t) => t.id.equals('keep-$i')))
