@@ -91,7 +91,11 @@ String _utcIso(DateTime date) => date.toUtc().toIso8601String();
 
 String? _utcIsoOrNull(DateTime? date) => date?.toUtc().toIso8601String();
 
-Map<String, dynamic> _transactionToJson(db.Transaction t) => {
+Map<String, dynamic> _transactionToJson(
+  db.Transaction t, {
+  String? baseUpdatedAtOverride,
+}) =>
+    {
       'id': t.id,
       'userId': t.userId,
       'amount': t.amount,
@@ -115,7 +119,7 @@ Map<String, dynamic> _transactionToJson(db.Transaction t) => {
       'tagId': t.tagId,
       'createdAt': _utcIso(t.createdAt),
       'updatedAt': _utcIso(t.updatedAt),
-      'baseUpdatedAt': _utcIso(t.updatedAt),
+      'baseUpdatedAt': baseUpdatedAtOverride ?? _utcIso(t.updatedAt),
     };
 
 Map<String, dynamic> _receiptToJson(
@@ -255,6 +259,28 @@ DateTime? _requiredDateLocal(dynamic value) {
   if (value == null) return null;
   final parsed = DateTime.tryParse(value.toString());
   return parsed?.toLocal();
+}
+
+/// Interpreta datas civis sem recuar um dia por causa do fuso.
+///
+/// O servidor envia `YYYY-MM-DD` ou uma meia-noite UTC
+/// (`2026-12-20T00:00:00.000Z`). Nesses casos o dia civil e exatamente o que
+/// veio no texto, independentemente do fuso local (UTC-3).
+DateTime? _parseCalendarDateLocal(dynamic raw) {
+  if (raw is String) {
+    final text = raw.trim();
+    final match = RegExp(
+      r'^(\d{4})-(\d{2})-(\d{2})'
+      r'(?:[T ]00:00:00(?:\.\d+)?(?:Z|[+-]00:?00?)?)?$',
+    ).firstMatch(text);
+    if (match != null) {
+      final year = int.parse(match.group(1)!);
+      final month = int.parse(match.group(2)!);
+      final day = int.parse(match.group(3)!);
+      return DateTime(year, month, day);
+    }
+  }
+  return _requiredDateLocal(raw);
 }
 
 dynamic _decodeJson(String raw, {required dynamic fallback}) {

@@ -89,6 +89,11 @@ class SyncService {
 
   List<SyncPendingIssue> get lastIssues => List.unmodifiable(_lastIssues);
 
+  /// Momento da ultima sincronizacao concluida sem falhas e com rede.
+  DateTime? _lastSuccessfulSyncAt;
+
+  DateTime? get lastSuccessfulSyncAt => _lastSuccessfulSyncAt;
+
   String _cursorKey(String userId) => 'sync_last_pull_$userId';
 
   Future<String?> _readCursor(String userId) async {
@@ -147,7 +152,12 @@ class SyncService {
 
     final future = _pushOnce();
     _runningPush = future;
-    return future.whenComplete(() => _runningPush = null);
+    return future.whenComplete(() => _runningPush = null).then((outcome) {
+      if (outcome.failed == 0 && !outcome.offline) {
+        _lastSuccessfulSyncAt = DateTime.now();
+      }
+      return outcome;
+    });
   }
 
   Future<SyncOutcome> _pushOnce() async {
@@ -191,13 +201,22 @@ class SyncService {
     }
 
     final transactions = await (_db.select(_db.transactions)
-          ..where((t) =>
-              t.isSynced.equals(false) & t.partnerSynced.equals(false)))
+          ..where(
+              (t) => t.isSynced.equals(false) & t.partnerSynced.equals(false)))
         .get();
     if (transactions.isNotEmpty) {
-      payload['transactions'] = [
-        for (final t in transactions) _transactionToJson(t)
-      ];
+      final serialized = <Map<String, dynamic>>[];
+      for (final t in transactions) {
+        final baseServerUpdatedAt =
+            await _db.getServerUpdatedAt('transaction:${t.id}');
+        serialized.add(
+          _transactionToJson(
+            t,
+            baseUpdatedAtOverride: baseServerUpdatedAt,
+          ),
+        );
+      }
+      payload['transactions'] = serialized;
     }
 
     final recurring = await (_db.select(_db.recurringTransactions)
@@ -309,6 +328,14 @@ class SyncService {
         if (issue.id.isNotEmpty) failedIds.add(issue.id);
       }
       _lastIssues = issues;
+
+      final serverTime = data is Map ? data['serverTime']?.toString() : null;
+      if (serverTime != null && serverTime.isNotEmpty) {
+        for (final t in transactions) {
+          if (failedIds.contains(t.id)) continue;
+          await _db.setServerUpdatedAt('transaction:${t.id}', serverTime);
+        }
+      }
 
       await _markCategoriesSynced(unsyncedCategories, failedIds);
       await _markSubcategoriesSynced(unsyncedSubcategories, failedIds);
@@ -604,12 +631,13 @@ class SyncService {
     }
 
     final userId = await currentUserId();
-    return _pullFromServer(userId: userId);
+    return _pullFromServer(userId: userId, reconcileOrphans: true);
   }
 
   Future<SyncOutcome> _pullFromServer({
     required String userId,
     String? since,
+    bool reconcileOrphans = false,
   }) async {
     Map<String, dynamic> data;
     try {
@@ -635,12 +663,57 @@ class SyncService {
 
     var hadSkippedItems = false;
     var pulled = 0;
+    String? reconcileWarning;
     pulled += await _restoreCategories(data['categories'], userId, blocked);
     pulled +=
         await _restoreSubcategories(data['subcategories'], userId, blocked);
     pulled += await _restoreCreditCards(data['creditCards'], userId, blocked);
     pulled += await _restoreTags(data['tags'], userId, blocked);
     pulled += await _restoreTransactions(data['transactions'], userId, blocked);
+
+    if (reconcileOrphans &&
+        since == null &&
+        data['incremental'] != true &&
+        data['transactions'] is List) {
+      final remoteIds = <String>{
+        for (final item in data['transactions'] as List)
+          if (item is Map && item['id']?.toString().isNotEmpty == true)
+            item['id']!.toString(),
+      };
+      final syncedLocal = await (_db.select(_db.transactions)
+            ..where(
+                (t) => t.isSynced.equals(true) & t.partnerSynced.equals(false)))
+          .get();
+
+      if (syncedLocal.isNotEmpty) {
+        if (remoteIds.isEmpty) {
+          reconcileWarning =
+              'Reconciliacao bloqueada: servidor retornou lista vazia.';
+        } else {
+          final toDelete = syncedLocal
+              .where((t) => !remoteIds.contains(t.id))
+              .toList(growable: false);
+          final maxAllowedDeletes = (syncedLocal.length * 0.20).floor();
+          if (toDelete.isNotEmpty && toDelete.length > maxAllowedDeletes) {
+            reconcileWarning =
+                'Reconciliacao bloqueada por seguranca: servidor retornou '
+                'muito menos itens (${remoteIds.length}) que o local '
+                '(${syncedLocal.length}).';
+          } else if (toDelete.isNotEmpty) {
+            await _db.backupLocalDatabase(suffix: 'pre_reconcile');
+            for (final t in toDelete) {
+              pulled += await (_db.delete(_db.transactions)
+                    ..where((r) =>
+                        r.id.equals(t.id) &
+                        r.isSynced.equals(true) &
+                        r.partnerSynced.equals(false)))
+                  .go();
+            }
+          }
+        }
+      }
+    }
+
     pulled += await _restoreReceipts(data['receipts'], blocked);
     pulled +=
         await _restoreRecurring(data['recurringTransactions'], userId, blocked);
@@ -653,19 +726,22 @@ class SyncService {
     hadSkippedItems = hadSkippedItems ||
         await _hasPendingLocalConflict(data, blocked) ||
         _hasBlockedRemoteItem(data, blocked);
-    if (!hadSkippedItems) {
+    if (!hadSkippedItems && reconcileWarning == null) {
       await _saveCursor(userId, data['serverTime']?.toString());
     }
 
     // Num aparelho novo ou apos novos lancamentos os lembretes sao reagendados.
     if (pulled > 0) await _rescheduleRestoredReminders();
 
+    _lastSuccessfulSyncAt = DateTime.now();
+
     return SyncOutcome(
       pulled: pulled,
       skipped: hadSkippedItems,
-      message: hadSkippedItems
-          ? 'Itens pulados: versao local pendente. Tente sincronizar novamente.'
-          : null,
+      message: reconcileWarning ??
+          (hadSkippedItems
+              ? 'Itens pulados: versao local pendente. Tente sincronizar novamente.'
+              : null),
     );
   }
 
@@ -681,9 +757,9 @@ class SyncService {
           item['id']!.toString(),
     };
     if (ids.isEmpty) return false;
-      final rows = await (_db.select(_db.transactions)
-            ..where((t) => t.isSynced.equals(false) & t.id.isIn(ids)))
-          .get();
+    final rows = await (_db.select(_db.transactions)
+          ..where((t) => t.isSynced.equals(false) & t.id.isIn(ids)))
+        .get();
     return rows.any((row) => !blocked.contains('transaction:${row.id}'));
   }
 
@@ -710,7 +786,9 @@ class SyncService {
       for (final item in raw) {
         if (item is! Map) continue;
         final id = item['id']?.toString() ?? item['key']?.toString();
-        if (id != null && id.isNotEmpty && blocked.contains('${entry.value}:$id')) {
+        if (id != null &&
+            id.isNotEmpty &&
+            blocked.contains('${entry.value}:$id')) {
           return true;
         }
       }
@@ -735,8 +813,7 @@ class SyncService {
       final name = json['name']?.toString() ?? '';
       if (name.isEmpty) continue;
 
-      final color =
-          (json['color'] is num) ? (json['color'] as num).toInt() : 0;
+      final color = (json['color'] is num) ? (json['color'] as num).toInt() : 0;
       final icon = json['icon']?.toString() ?? 'category';
       final isDefault = json['isDefault'] as bool? ?? false;
       final isExpenseDefault = json['isExpenseDefault'] as bool? ?? true;
@@ -943,17 +1020,32 @@ class SyncService {
       if (id == null || id.isEmpty) continue;
       if (blocked.contains('transaction:$id')) continue;
 
-      final date = _requiredDateLocal(json['date']);
+      final date = _parseCalendarDateLocal(json['date']);
       if (date == null) continue;
 
       final createdAt = _requiredDateLocal(json['createdAt']) ?? date;
       final updatedAt = _requiredDateLocal(json['updatedAt']) ?? createdAt;
 
+      final rawUpdatedAt = json['updatedAt']?.toString();
+      if (rawUpdatedAt != null && rawUpdatedAt.isNotEmpty) {
+        await _db.setServerUpdatedAt('transaction:$id', rawUpdatedAt);
+      }
+
+      final incomingAmount = _toDouble(json['amount']);
+      final incomingDescription = json['description']?.toString() ?? '';
+      final incomingIsPaid = json['isPaid'] as bool? ?? true;
+
       final existing = local[id];
       if (existing != null) {
         // Alteracoes locais ainda nao enviadas ganham.
         if (!existing.isSynced) continue;
-        if (!updatedAt.isAfter(existing.updatedAt)) continue;
+        final isNewer = updatedAt.isAfter(existing.updatedAt);
+        final sameInstantButDiffers = !updatedAt.isBefore(existing.updatedAt) &&
+            ((existing.amount - incomingAmount).abs() > 0.001 ||
+                existing.date != date ||
+                existing.isPaid != incomingIsPaid ||
+                existing.description != incomingDescription);
+        if (!isNewer && !sameInstantButDiffers) continue;
       }
 
       final incomingReceiptId = json['receiptId']?.toString();
@@ -966,8 +1058,8 @@ class SyncService {
             db.TransactionsCompanion(
               id: Value(id),
               userId: Value(json['userId']?.toString() ?? userId),
-              amount: Value(_toDouble(json['amount'])),
-              description: Value(json['description']?.toString() ?? ''),
+              amount: Value(incomingAmount),
+              description: Value(incomingDescription),
               date: Value(date),
               categoryId: Value(json['categoryId']?.toString()),
               subcategoryId: Value(json['subcategoryId']?.toString()),
@@ -978,7 +1070,7 @@ class SyncService {
               installmentNumber: Value(json['installmentNumber'] as int? ?? 1),
               totalInstallments: Value(json['totalInstallments'] as int? ?? 1),
               installmentGroupId: Value(json['installmentGroupId']?.toString()),
-              isPaid: Value(json['isPaid'] as bool? ?? true),
+              isPaid: Value(incomingIsPaid),
               notes: Value(json['notes']?.toString()),
               ownerId: Value(json['ownerId']?.toString()),
               partnerSynced: Value(json['partnerSynced'] as bool? ?? false),
@@ -1171,7 +1263,8 @@ class SyncService {
               isActive: Value(json['isActive'] as bool? ?? true),
               nextDueDate: Value(nextDueDate),
               lastGeneratedAt: Value(_optionalDate(json['lastGeneratedAt'])),
-              createdAt: Value(_requiredDateLocal(json['createdAt']) ?? startDate),
+              createdAt:
+                  Value(_requiredDateLocal(json['createdAt']) ?? startDate),
               isSynced: const Value(true),
             ),
           );
@@ -1181,7 +1274,8 @@ class SyncService {
   }
 
   /// Planos individuais voltam para o aparelho; os do casal vem do parceiro.
-  Future<int> _restorePlans(dynamic raw, String userId, Set<String> blocked) async {
+  Future<int> _restorePlans(
+      dynamic raw, String userId, Set<String> blocked) async {
     if (raw is! List) return 0;
     final local = {
       for (final row in await _db.select(_db.budgetPlans).get())
@@ -1208,8 +1302,7 @@ class SyncService {
           'budget_plan:${month.year}-${month.month.toString().padLeft(2, '0')}:$scope')) {
         continue;
       }
-      final updatedAt =
-          _requiredDateLocal(json['updatedAt']) ?? DateTime.now();
+      final updatedAt = _requiredDateLocal(json['updatedAt']) ?? DateTime.now();
       final key =
           '${month.year}-${month.month.toString().padLeft(2, '0')}:$scope';
       final existing = local[key];
@@ -1234,7 +1327,8 @@ class SyncService {
                   Value(_jsonString(json['categories'], fallback: '[]')),
               notificationsJson:
                   Value(_jsonString(json['notifications'], fallback: '{}')),
-              createdAt: Value(_requiredDateLocal(json['createdAt']) ?? normalized),
+              createdAt:
+                  Value(_requiredDateLocal(json['createdAt']) ?? normalized),
               updatedAt: Value(updatedAt),
               isSynced: const Value(true),
             ),

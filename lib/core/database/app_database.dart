@@ -362,13 +362,17 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(QueryExecutor executor) : super(executor);
 
   @override
-  int get schemaVersion => 19;
+  int get schemaVersion => 20;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
         onCreate: (m) async {
           await m.createAll();
           await _createIndexes();
+          await customStatement(
+            'CREATE TABLE IF NOT EXISTS sync_metadata '
+            '(entity_key TEXT PRIMARY KEY, server_updated_at TEXT NOT NULL)',
+          );
         },
         onUpgrade: (m, from, to) async {
           if (from < 15) {
@@ -502,8 +506,61 @@ class AppDatabase extends _$AppDatabase {
             await customStatement('UPDATE categories SET is_synced = 0');
             await customStatement('UPDATE credit_cards SET is_synced = 0');
           }
+          if (from < 20) {
+            await customStatement(
+              'CREATE TABLE IF NOT EXISTS sync_metadata '
+              '(entity_key TEXT PRIMARY KEY, server_updated_at TEXT NOT NULL)',
+            );
+          }
         },
       );
+
+  /// Copia o ficheiro SQLite local (`gastos.db`) para um backup com [suffix].
+  ///
+  /// Faz checkpoint WAL antes da copia para garantir consistencia. Nunca lanca:
+  /// em testes (base em memoria) ou quando o ficheiro ainda nao existe devolve
+  /// `null`.
+  Future<String?> backupLocalDatabase({String suffix = 'pre_reconcile'}) async {
+    try {
+      await customStatement('PRAGMA wal_checkpoint(TRUNCATE)');
+      final dir = await getApplicationDocumentsDirectory();
+      final source = File(p.join(dir.path, 'gastos.db'));
+      if (!await source.exists()) return null;
+      final destination = File(p.join(dir.path, 'gastos_$suffix.db'));
+      await source.copy(destination.path);
+      return destination.path;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Devolve o `server_updated_at` guardado para [entityKey], ou `null`.
+  Future<String?> getServerUpdatedAt(String entityKey) async {
+    try {
+      final rows = await customSelect(
+        'SELECT server_updated_at FROM sync_metadata WHERE entity_key = ?',
+        variables: [Variable(entityKey)],
+      ).get();
+      if (rows.isEmpty) return null;
+      final value = rows.first.data['server_updated_at']?.toString();
+      return (value == null || value.isEmpty) ? null : value;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Guarda o `server_updated_at` de [entityKey].
+  Future<void> setServerUpdatedAt(String entityKey, String isoUtc) async {
+    try {
+      await customStatement(
+        'INSERT OR REPLACE INTO sync_metadata '
+        '(entity_key, server_updated_at) VALUES (?, ?)',
+        [entityKey, isoUtc],
+      );
+    } catch (_) {
+      // Nunca impede o sync por causa de metadados auxiliares.
+    }
+  }
 
   Future<void> _createIndexes() async {
     const statements = [

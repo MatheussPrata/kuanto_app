@@ -83,7 +83,7 @@ Future<SyncOutcome> runStartupSync(WidgetRef ref) async {
       pushed: pushed.pushed,
       pulled: pulled.pulled,
       failed: pushed.failed + pulled.failed,
-      offline: pulled.offline && pushed.offline,
+      offline: pulled.offline || pushed.offline,
       message: pulled.message ?? pushed.message,
     );
 
@@ -178,7 +178,7 @@ Future<SyncOutcome> runFullRestore(WidgetRef ref) async {
       pushed: pushed.pushed,
       pulled: restored.pulled,
       failed: pushed.failed + restored.failed,
-      offline: restored.offline,
+      offline: restored.offline || pushed.offline,
       message: restored.message ?? pushed.message,
     );
 
