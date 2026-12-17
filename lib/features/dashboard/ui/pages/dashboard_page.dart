@@ -639,10 +639,13 @@ class _SyncStatusButton extends ConsumerWidget {
                 if (!context.mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
+                    backgroundColor: outcome.failed > 0 ? c.expense : null,
                     content: Text(
-                      outcome.offline
-                          ? 'Sem conexão no momento. Dados locais mantidos.'
-                          : 'Sincronização concluída.',
+                      outcome.failed > 0
+                          ? outcome.summary
+                          : outcome.offline
+                              ? 'Sem conexão no momento. Dados locais mantidos.'
+                              : 'Sincronização concluída.',
                     ),
                   ),
                 );

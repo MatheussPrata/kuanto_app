@@ -82,24 +82,24 @@ Future<SyncOutcome> runStartupSync(WidgetRef ref) async {
     final outcome = SyncOutcome(
       pushed: pushed.pushed,
       pulled: pulled.pulled,
-      failed: pushed.failed,
+      failed: pushed.failed + pulled.failed,
       offline: pulled.offline && pushed.offline,
       message: pulled.message,
     );
 
-    if (outcome.offline) {
-      ref.read(syncStatusProvider.notifier).state = ref
-          .read(syncStatusProvider)
-          .copyWith(
-            status: SyncConnectionState.offline,
-            message: 'Modo offline — dados salvos localmente',
-          );
-    } else if (outcome.failed > 0) {
+    if (outcome.failed > 0) {
       ref.read(syncStatusProvider.notifier).state = ref
           .read(syncStatusProvider)
           .copyWith(
             status: SyncConnectionState.error,
             message: outcome.message ?? 'Falha parcial ao sincronizar',
+          );
+    } else if (outcome.offline) {
+      ref.read(syncStatusProvider.notifier).state = ref
+          .read(syncStatusProvider)
+          .copyWith(
+            status: SyncConnectionState.offline,
+            message: 'Modo offline — dados salvos localmente',
           );
     } else {
       ref.read(syncStatusProvider.notifier).state = SyncStatusState(
@@ -131,7 +131,14 @@ Future<SyncOutcome> runDeltaSync(WidgetRef ref) async {
       invalidateSyncedData(ref);
     }
 
-    if (pulled.offline) {
+    if (pulled.failed > 0) {
+      ref.read(syncStatusProvider.notifier).state = ref
+          .read(syncStatusProvider)
+          .copyWith(
+            status: SyncConnectionState.error,
+            message: pulled.message ?? 'Falha parcial ao sincronizar',
+          );
+    } else if (pulled.offline) {
       ref.read(syncStatusProvider.notifier).state = ref
           .read(syncStatusProvider)
           .copyWith(
@@ -175,19 +182,19 @@ Future<SyncOutcome> runFullRestore(WidgetRef ref) async {
       message: restored.message,
     );
 
-    if (outcome.offline) {
-      ref.read(syncStatusProvider.notifier).state = ref
-          .read(syncStatusProvider)
-          .copyWith(
-            status: SyncConnectionState.offline,
-            message: 'Sem conexão com o servidor',
-          );
-    } else if (outcome.failed > 0) {
+    if (outcome.failed > 0) {
       ref.read(syncStatusProvider.notifier).state = ref
           .read(syncStatusProvider)
           .copyWith(
             status: SyncConnectionState.error,
             message: outcome.message ?? 'Alguns itens não sincronizaram',
+          );
+    } else if (outcome.offline) {
+      ref.read(syncStatusProvider.notifier).state = ref
+          .read(syncStatusProvider)
+          .copyWith(
+            status: SyncConnectionState.offline,
+            message: 'Sem conexão com o servidor',
           );
     } else {
       ref.read(syncStatusProvider.notifier).state = SyncStatusState(

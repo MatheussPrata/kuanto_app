@@ -362,7 +362,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(QueryExecutor executor) : super(executor);
 
   @override
-  int get schemaVersion => 18;
+  int get schemaVersion => 19;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -497,6 +497,10 @@ class AppDatabase extends _$AppDatabase {
           if (from < 18) {
             await m.addColumn(creditCards, creditCards.ownerId);
             await m.addColumn(creditCards, creditCards.partnerSynced);
+          }
+          if (from < 19) {
+            await customStatement('UPDATE categories SET is_synced = 0');
+            await customStatement('UPDATE credit_cards SET is_synced = 0');
           }
         },
       );
