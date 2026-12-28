@@ -29,6 +29,7 @@ import 'package:kuanto_app/features/planning/models/planning_models.dart';
 import 'package:kuanto_app/features/planning/provider/planning_provider.dart';
 import 'package:kuanto_app/features/planning/repository/planning_repository.dart';
 import 'package:kuanto_app/features/recurring/services/recurring_generator_service.dart';
+import 'package:kuanto_app/features/reports/ui/pages/reports_page.dart';
 import 'package:kuanto_app/features/sharing/provider/sharing_provider.dart';
 import 'package:kuanto_app/features/transactions/provider/transactions_provider.dart';
 import 'package:kuanto_app/features/transactions/services/transaction_reminder_service.dart';

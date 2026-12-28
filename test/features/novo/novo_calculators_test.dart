@@ -171,6 +171,28 @@ void main() {
       expect(debt.remainingAmount, 600);
     });
 
+    test('dívida com parcelas pré-pagas não despaga ao pagar no app', () {
+      final debt = NovoDebt(
+        id: 'd2',
+        name: 'carro',
+        totalAmount: 1200,
+        installmentAmount: 300,
+        totalInstallments: 4,
+        paidInstallments: 3,
+        payments: [
+          NovoDebtPayment(
+            amount: 300,
+            date: DateTime(2026, 12, 10),
+            installmentNumber: 3,
+          ),
+        ],
+        createdAt: DateTime(2026, 1, 1),
+        updatedAt: DateTime(2026, 1, 1),
+      );
+      // 2 parcelas antes do app (600) + 1 no app (300) = faltam 300.
+      expect(debt.remainingAmount, 300);
+    });
+
     test('patrimônio = contas + investimentos + cofres - dívidas', () {
       final data = NovoData(
         accounts: [account('a', 1000)],

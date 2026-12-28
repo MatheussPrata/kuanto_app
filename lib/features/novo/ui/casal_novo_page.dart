@@ -14,6 +14,7 @@ import 'package:kuanto_app/features/novo/models/novo_models.dart';
 import 'package:kuanto_app/features/novo/ui/novo_common.dart';
 import 'package:kuanto_app/features/planning/models/planning_models.dart';
 import 'package:kuanto_app/features/planning/provider/planning_provider.dart';
+import 'package:kuanto_app/features/planning/repository/planning_repository.dart';
 import 'package:kuanto_app/features/sharing/provider/sharing_provider.dart';
 import 'package:kuanto_app/features/transactions/models/transaction_models.dart';
 import 'package:kuanto_app/features/transactions/provider/transactions_provider.dart';
@@ -231,7 +232,7 @@ class _CasalNovoPageState extends ConsumerState<CasalNovoPage> {
               context.push(RouteNames.novoBudgets);
             },
           ),
-          const _HouseBudgetCard(),
+          _HouseBudgetCard(month: _month),
           NovoSectionTitle(
             'Metas conjuntas',
             actionLabel: 'Metas e cofres',
@@ -442,18 +443,36 @@ class _ProfileCard extends StatelessWidget {
   }
 }
 
+/// Orcamento da casa do mes: plano de escopo casal, independente do escopo
+/// selecionado na tela de planejamento.
+final houseBudgetProvider =
+    FutureProvider.family<({BudgetPlan plan, double spent}), DateTime>((
+      ref,
+      month,
+    ) async {
+      final repository = ref.watch(planningRepositoryProvider);
+      final plan = await repository.getOrCreatePlanForMonth(
+        month,
+        scope: BudgetScope.couple,
+      );
+      final byCategory = await repository.getSpentByCategory(
+        plan.month,
+        scope: BudgetScope.couple,
+      );
+      final spent = byCategory.values.fold<double>(0, (sum, v) => sum + v);
+      return (plan: plan, spent: spent);
+    });
+
 class _HouseBudgetCard extends ConsumerWidget {
-  const _HouseBudgetCard();
+  const _HouseBudgetCard({required this.month});
+
+  final DateTime month;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // Orçamento da casa usa o plano "casal" já existente no planejamento.
-    final scope = ref.watch(selectedBudgetScopeProvider);
-    final planAsync = scope == BudgetScope.couple
-        ? ref.watch(monthPlanningProvider)
-        : null;
-    final plan = planAsync?.valueOrNull;
-    final spent = ref.watch(monthSpentTotalProvider).valueOrNull ?? 0;
+    final data = ref.watch(houseBudgetProvider(month)).valueOrNull;
+    final plan = data?.plan;
+    final spent = data?.spent ?? 0;
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16),
       child: Padding(

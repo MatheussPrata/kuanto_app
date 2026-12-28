@@ -216,9 +216,12 @@ class NovoDebt {
   double get paidAmount => payments.fold<double>(0, (s, p) => s + p.amount);
 
   double get remainingAmount {
-    final remaining = payments.isNotEmpty
-        ? totalAmount - paidAmount
-        : totalAmount - installmentAmount * paidInstallments;
+    // Parcelas pagas antes de usar o app nao estao em [payments]; elas
+    // continuam contando pelo valor da parcela.
+    final prePaidCount = paidInstallments - payments.length;
+    final prePaidAmount =
+        (prePaidCount > 0 ? prePaidCount : 0) * installmentAmount;
+    final remaining = totalAmount - prePaidAmount - paidAmount;
     return remaining < 0 ? 0 : remaining;
   }
 

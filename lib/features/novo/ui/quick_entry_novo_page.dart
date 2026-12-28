@@ -16,7 +16,8 @@ import 'package:kuanto_app/features/recurring/models/recurring_models.dart';
 import 'package:kuanto_app/features/recurring/provider/recurring_provider.dart';
 import 'package:kuanto_app/features/recurring/utils/recurring_dates.dart';
 import 'package:kuanto_app/features/tags/provider/tags_provider.dart';
-import 'package:kuanto_app/features/transactions/models/transaction_models.dart';
+import 'package:kuanto_app/features/transactions/models/transaction_models.dart'
+    hide RecurringTransaction;
 import 'package:kuanto_app/features/transactions/provider/transactions_provider.dart';
 
 /// Lançamento rápido e completo do Kuanto Novo.

@@ -441,7 +441,9 @@ class _ExtratoNovoPageState extends ConsumerState<ExtratoNovoPage> {
       null,
       for (var i = 0; i < 12; i++) DateTime(now.year, now.month - i, 1),
     ];
-    final picked = await showModalBottomSheet<DateTime?>(
+    // Record com flag: fechar sem escolher devolve null da folha, enquanto
+    // "Todos os meses" devolve (month: null) de proposito.
+    final picked = await showModalBottomSheet<({DateTime? month})>(
       context: context,
       builder: (context) => ListView(
         shrinkWrap: true,
@@ -455,17 +457,14 @@ class _ExtratoNovoPageState extends ConsumerState<ExtratoNovoPage> {
               trailing: _month == option
                   ? const Icon(Icons.check_rounded)
                   : null,
-              onTap: () => Navigator.pop(context, option),
+              onTap: () => Navigator.pop(context, (month: option)),
             ),
         ],
       ),
     );
-    // showModalBottomSheet devolve null também ao fechar sem escolher;
-    // "Todos os meses" é a primeira opção e fecha com null do mesmo jeito.
-    // Para não confundir, só aplica se a folha foi fechada por toque numa
-    // opção — limitação aceita: fechar arrastando mantém o mês atual apenas
-    // quando já havia mês selecionado e o usuário escolheu "Todos" de novo.
-    if (mounted) setState(() => _month = picked);
+    if (picked != null && mounted) {
+      setState(() => _month = picked.month);
+    }
   }
 }
 
