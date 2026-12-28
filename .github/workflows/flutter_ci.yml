@@ -80,7 +80,7 @@ jobs:
         run: |
           echo "### Build Failure Log" >> $GITHUB_STEP_SUMMARY
           echo "```text" >> $GITHUB_STEP_SUMMARY
-          tail -n 120 build_log.txt >> $GITHUB_STEP_SUMMARY
+          tail -n 120 build_log.txt >> $GITHUB_STEP_SUMMARY || true
           echo "```" >> $GITHUB_STEP_SUMMARY
 
       - name: Upload APK
