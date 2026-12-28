@@ -22,6 +22,7 @@ class VaultsRepository {
         _storage = storage ?? SecureStorageConfig.create();
 
   static const String _cacheListKey = 'kuanto_vaults_cache_v1';
+  static const String _cacheListArchivedKey = 'kuanto_vaults_cache_archived_v1';
 
   final DioClient _dioClient;
   final FlutterSecureStorage _storage;
@@ -37,6 +38,8 @@ class VaultsRepository {
   Future<List<Vault>> listVaults({bool includeArchived = false}) async {
     if (await _isGuestMode()) return const [];
 
+    final cacheKey = includeArchived ? _cacheListArchivedKey : _cacheListKey;
+
     try {
       final response = await _dioClient.dio.get(
         ApiEndpoints.vaults,
@@ -50,12 +53,10 @@ class VaultsRepository {
         for (final item in raw ?? const [])
           if (item is Map) Vault.fromJson(Map<String, dynamic>.from(item)),
       ];
-      if (!includeArchived) {
-        await _saveCache(vaults);
-      }
+      await _saveCache(vaults, cacheKey);
       return vaults;
     } on DioException catch (e) {
-      final cached = await _readCache();
+      final cached = await _readCache(cacheKey);
       if (cached != null) return cached;
       throw VaultsException(_messageFor(e));
     }
@@ -222,20 +223,20 @@ class VaultsRepository {
     }
   }
 
-  Future<void> _saveCache(List<Vault> vaults) async {
+  Future<void> _saveCache(List<Vault> vaults, String cacheKey) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(
-        _cacheListKey,
+        cacheKey,
         jsonEncode([for (final v in vaults) v.toJson()]),
       );
     } catch (_) {}
   }
 
-  Future<List<Vault>?> _readCache() async {
+  Future<List<Vault>?> _readCache(String cacheKey) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString(_cacheListKey);
+      final raw = prefs.getString(cacheKey);
       if (raw == null || raw.isEmpty) return null;
       final list = jsonDecode(raw) as List;
       return [
@@ -245,6 +246,15 @@ class VaultsRepository {
     } catch (_) {
       return null;
     }
+  }
+
+  /// Clears all vaults cache from SharedPreferences.
+  static Future<void> clearCache() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_cacheListKey);
+      await prefs.remove(_cacheListArchivedKey);
+    } catch (_) {}
   }
 
   String _messageFor(DioException e) {

@@ -38,7 +38,9 @@ class BudgetPlan with _$BudgetPlan {
     @Default(BudgetScope.individual) BudgetScope scope,
 
     /// Whether income comes from a manual value or from real transactions.
-    @Default(IncomeMode.manual) IncomeMode incomeMode,
+    @JsonKey(fromJson: _incomeModeFromJson)
+    @Default(IncomeMode.manual)
+    IncomeMode incomeMode,
 
     /// Expected income when [incomeMode] is [IncomeMode.manual].
     @Default(0) double manualIncome,
@@ -130,8 +132,8 @@ class CategoryBudget with _$CategoryBudget {
   const factory CategoryBudget({
     required String categoryId,
     required String categoryName,
-    required int categoryColor,
-    required String categoryIcon,
+    @Default(0xFFB8B8B8) int categoryColor,
+    @Default('category') String categoryIcon,
     @Default(0) double percentage,
     @Default(true) bool isActive,
     @Default(0) int sortOrder,
@@ -260,6 +262,14 @@ class IncomeAttribution {
 
   final String userId;
   final double amount;
+}
+
+IncomeMode _incomeModeFromJson(Object? raw) {
+  final value = raw?.toString();
+  if (value == 'actual' || value == 'auto') {
+    return IncomeMode.actual;
+  }
+  return IncomeMode.manual;
 }
 
 /// Category spending in a month that does not have an active budget allocation.

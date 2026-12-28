@@ -28,7 +28,6 @@ class DateFormatter {
   static final DateFormat _time = DateFormat('HH:mm');
   static final DateFormat _dateTime = DateFormat('dd/MM/yyyy HH:mm');
   static final DateFormat _isoDate = DateFormat('yyyy-MM-dd');
-  static final DateFormat _isoDateTime = DateFormat('yyyy-MM-dd\'T\'HH:mm:ss.SSS\'Z\'');
 
   static String formatDayMonth(DateTime date) => _dayMonth.format(date);
   static String formatDayMonthYear(DateTime date) => _dayMonthYear.format(date);
@@ -37,12 +36,13 @@ class DateFormatter {
   static String formatTime(DateTime date) => _time.format(date);
   static String formatDateTime(DateTime date) => _dateTime.format(date);
   static String formatIsoDate(DateTime date) => _isoDate.format(date);
-  static String formatIsoDateTime(DateTime date) => _isoDateTime.format(date);
-  
+  static String formatIsoDateTime(DateTime date) =>
+      date.toUtc().toIso8601String();
+
   static DateTime? parseIsoDate(String? value) {
     if (value == null) return null;
     try {
-      return _isoDateTime.parse(value);
+      return DateTime.parse(value);
     } catch (_) {
       try {
         return _isoDate.parse(value);
@@ -107,7 +107,17 @@ class Validators {
 /// Form helpers
 class FormHelper {
   static double parseCurrency(String value) {
-    return double.tryParse(value.replaceAll('R\$', '').replaceAll(',', '.').trim()) ?? 0.0;
+    // Handle Brazilian format: 'R$ 1.234,56' -> 1234.56
+    // Remove currency symbol, spaces, then remove thousand separators (dots),
+    // then replace decimal comma with dot.
+    final cleaned = value
+        .replaceAll('R\$', '')
+        .replaceAll(' ', '')
+        .trim();
+    // Remove thousand separators (dots) before replacing comma with dot
+    final withoutThousands = cleaned.replaceAll('.', '');
+    final withDotDecimal = withoutThousands.replaceAll(',', '.');
+    return double.tryParse(withDotDecimal) ?? 0.0;
   }
 
   static String formatForInput(double value) {

@@ -41,10 +41,11 @@ class _CreditCardsPageState extends ConsumerState<CreditCardsPage> {
       text: current > 0 ? FormHelper.formatBRL(current) : '',
     );
 
-    final saved = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) {
+    try {
+      final saved = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => StatefulBuilder(
+          builder: (ctx, setDialogState) {
           final typedAmount = FormHelper.parseBRL(controller.text);
           final hasText = controller.text.trim().isNotEmpty;
           final isBelowSpent =
@@ -66,28 +67,28 @@ class _CreditCardsPageState extends ConsumerState<CreditCardsPage> {
                   const SizedBox(height: 8),
                   Text(
                     'Informe o valor total da fatura deste cartão. A fatura deve ser no mínimo o total das compras já lançadas.',
-                    style: TextStyle(fontSize: 13, color: Colors.grey.shade700),
+                    style: TextStyle(fontSize: 13, color: context.kuanto.colors.textSecondary),
                   ),
                   const SizedBox(height: 12),
                   if (spent > 0) ...[
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                       decoration: BoxDecoration(
-                        color: Colors.blueGrey.shade50,
+                        color: context.kuanto.colors.brandPrimary.withAlpha(18),
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: Colors.blueGrey.shade200),
+                        border: Border.all(color: context.kuanto.colors.brandPrimary.withAlpha(50)),
                       ),
                       child: Row(
                         children: [
-                          const Icon(Icons.receipt, size: 16, color: Colors.blueGrey),
+                          Icon(Icons.receipt, size: 16, color: context.kuanto.colors.brandPrimary),
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text(
                               'Total já lançado neste cartão: ${CurrencyFormatter.format(spent)}',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
-                                color: Colors.blueGrey,
+                                color: context.kuanto.colors.brandPrimary,
                               ),
                             ),
                           ),
@@ -116,9 +117,9 @@ class _CreditCardsPageState extends ConsumerState<CreditCardsPage> {
                     Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
-                        color: Colors.red.shade50,
+                        color: context.kuanto.colors.expense.withAlpha(18),
                         borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: Colors.red.shade200),
+                        border: Border.all(color: context.kuanto.colors.expense.withAlpha(50)),
                       ),
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -143,19 +144,19 @@ class _CreditCardsPageState extends ConsumerState<CreditCardsPage> {
                     Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
-                        color: Colors.amber.shade50,
+                        color: context.kuanto.colors.warning.withAlpha(18),
                         borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: Colors.amber.shade200),
+                        border: Border.all(color: context.kuanto.colors.warning.withAlpha(50)),
                       ),
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Icon(Icons.info_outline, size: 16, color: Color(0xFF8D6E63)),
+                          Icon(Icons.info_outline, size: 16, color: context.kuanto.colors.warning),
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text(
                               'Diferença de ${CurrencyFormatter.format(diff)} será somada aos gastos na categoria "Não informada".',
-                              style: const TextStyle(fontSize: 12, color: Color(0xFF8D6E63)),
+                              style: TextStyle(fontSize: 12, color: context.kuanto.colors.warning),
                             ),
                           ),
                         ],
@@ -204,6 +205,9 @@ class _CreditCardsPageState extends ConsumerState<CreditCardsPage> {
         ..invalidate(unbudgetedExpensesProvider)
         ..invalidate(monthPlanningProvider)
         ..invalidate(monthSpentTotalProvider);
+    }
+    } finally {
+      controller.dispose();
     }
   }
 
@@ -621,12 +625,14 @@ class _CreditCardsPageState extends ConsumerState<CreditCardsPage> {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                 decoration: BoxDecoration(
-                  color: isPaid ? Colors.green.shade600 : Colors.orange.shade50,
+                  color: isPaid
+                      ? context.kuanto.colors.income
+                      : context.kuanto.colors.warning.withAlpha(18),
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(
                     color: isPaid
-                        ? Colors.green.shade700
-                        : Colors.orange.shade300,
+                        ? context.kuanto.colors.income
+                        : context.kuanto.colors.warning.withAlpha(100),
                   ),
                 ),
                 child: Row(
@@ -634,7 +640,7 @@ class _CreditCardsPageState extends ConsumerState<CreditCardsPage> {
                     Icon(
                       isPaid ? Icons.check_circle : Icons.radio_button_unchecked,
                       size: 16,
-                      color: isPaid ? Colors.white : Colors.orange.shade800,
+                      color: isPaid ? Colors.white : context.kuanto.colors.warning,
                     ),
                     const SizedBox(width: 6),
                     Text(
@@ -642,7 +648,7 @@ class _CreditCardsPageState extends ConsumerState<CreditCardsPage> {
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.bold,
-                        color: isPaid ? Colors.white : Colors.orange.shade800,
+                        color: isPaid ? Colors.white : context.kuanto.colors.warning,
                       ),
                     ),
                   ],
@@ -659,13 +665,13 @@ class _CreditCardsPageState extends ConsumerState<CreditCardsPage> {
             borderRadius: BorderRadius.circular(12),
             side: BorderSide(
               color: difference > 0
-                  ? Colors.amber.shade400
-                  : Colors.grey.shade300,
+                  ? context.kuanto.colors.warning
+                  : context.kuanto.colors.borderSubtle,
               width: difference > 0 ? 1.5 : 1.0,
             ),
           ),
           color: difference > 0
-              ? Colors.amber.shade50.withOpacity(0.5)
+              ? context.kuanto.colors.warning.withAlpha(18)
               : null,
           child: Padding(
             padding: const EdgeInsets.all(16),
@@ -721,7 +727,7 @@ class _CreditCardsPageState extends ConsumerState<CreditCardsPage> {
                   children: [
                     Text(
                       'Lançamentos: ${CurrencyFormatter.format(spent)}',
-                      style: TextStyle(fontSize: 13, color: Colors.grey.shade700),
+                      style: TextStyle(fontSize: 13, color: context.kuanto.colors.textSecondary),
                     ),
                     if (card.limitAmount > 0)
                       Text(
@@ -740,22 +746,22 @@ class _CreditCardsPageState extends ConsumerState<CreditCardsPage> {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                     decoration: BoxDecoration(
-                      color: Colors.amber.shade50,
+                      color: context.kuanto.colors.warning.withAlpha(18),
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Colors.amber.shade400),
+                      border: Border.all(color: context.kuanto.colors.warning),
                     ),
                     child: Row(
                       children: [
-                        const Icon(Icons.warning_amber_rounded,
-                            size: 18, color: Color(0xFFE65100)),
+                        Icon(Icons.warning_amber_rounded,
+                            size: 18, color: context.kuanto.colors.warning),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
                             'Lançamentos (${CurrencyFormatter.format(spent)}) superaram a fatura configurada (${CurrencyFormatter.format(invoiceTotal)}). Considerando valor real.',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
-                              color: Color(0xFFE65100),
+                              color: context.kuanto.colors.warning,
                             ),
                           ),
                         ),
@@ -769,9 +775,9 @@ class _CreditCardsPageState extends ConsumerState<CreditCardsPage> {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                     decoration: BoxDecoration(
-                      color: Colors.amber.shade100.withOpacity(0.8),
+                      color: context.kuanto.colors.warning.withAlpha(28),
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Colors.amber.shade300),
+                      border: Border.all(color: context.kuanto.colors.warning.withAlpha(100)),
                     ),
                     child: Row(
                       children: [
@@ -781,10 +787,10 @@ class _CreditCardsPageState extends ConsumerState<CreditCardsPage> {
                         Expanded(
                           child: Text(
                             'Diferença: ${CurrencyFormatter.format(difference)} não lançada nesta fatura (não entra nos gastos)',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
-                              color: Color(0xFF8D6E63),
+                              color: context.kuanto.colors.warning,
                             ),
                           ),
                         ),
@@ -855,7 +861,7 @@ class _CreditCardsPageState extends ConsumerState<CreditCardsPage> {
                       '${cards.length} cartões',
                       style: TextStyle(
                         fontSize: 13,
-                        color: Colors.grey.shade600,
+                        color: context.kuanto.colors.textSecondary,
                       ),
                     ),
                   ],
@@ -867,9 +873,9 @@ class _CreditCardsPageState extends ConsumerState<CreditCardsPage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Faturas Totais',
-                              style: TextStyle(
-                                  fontSize: 12, color: Colors.grey.shade600)),
+                      Text('Faturas Totais',
+                          style: TextStyle(
+                              fontSize: 12, color: context.kuanto.colors.textSecondary)),
                           const SizedBox(height: 4),
                           Text(
                             CurrencyFormatter.format(totalInvoice),
@@ -886,9 +892,9 @@ class _CreditCardsPageState extends ConsumerState<CreditCardsPage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Total Lançado',
-                              style: TextStyle(
-                                  fontSize: 12, color: Colors.grey.shade600)),
+                      Text('Total Lançado',
+                          style: TextStyle(
+                              fontSize: 12, color: context.kuanto.colors.textSecondary)),
                           const SizedBox(height: 4),
                           Text(
                             CurrencyFormatter.format(totalSpent),
@@ -908,9 +914,9 @@ class _CreditCardsPageState extends ConsumerState<CreditCardsPage> {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                     decoration: BoxDecoration(
-                      color: Colors.amber.shade50,
+                      color: context.kuanto.colors.warning.withAlpha(18),
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Colors.amber.shade300),
+                      border: Border.all(color: context.kuanto.colors.warning.withAlpha(100)),
                     ),
                     child: Row(
                       children: [
@@ -920,10 +926,10 @@ class _CreditCardsPageState extends ConsumerState<CreditCardsPage> {
                         Expanded(
                           child: Text(
                             'Diferença total não informada: ${CurrencyFormatter.format(totalDifference)}',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
-                              color: Color(0xFF8D6E63),
+                              color: context.kuanto.colors.warning,
                             ),
                           ),
                         ),
@@ -936,11 +942,11 @@ class _CreditCardsPageState extends ConsumerState<CreditCardsPage> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        'Limite Disponível Somado',
-                        style: TextStyle(
-                            fontSize: 12, color: Colors.grey.shade600),
-                      ),
+                  Text(
+                    'Limite Disponível Somado',
+                    style: TextStyle(
+                        fontSize: 12, color: context.kuanto.colors.textSecondary),
+                  ),
                       Text(
                         '${CurrencyFormatter.format(availableLimit)} / ${CurrencyFormatter.format(totalLimit)}',
                         style: TextStyle(
@@ -1018,13 +1024,13 @@ class _CreditCardsPageState extends ConsumerState<CreditCardsPage> {
             if (categoriesMap.isEmpty) {
               return Card(
                 elevation: 0,
-                color: Colors.grey.shade100,
-                child: const Padding(
-                  padding: EdgeInsets.all(16),
+                color: context.kuanto.colors.surface2,
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
                   child: Center(
                     child: Text(
                       'Nenhum gasto registrado por categoria.',
-                      style: TextStyle(color: Colors.grey),
+                      style: TextStyle(color: context.kuanto.colors.textSecondary),
                     ),
                   ),
                 ),
@@ -1081,7 +1087,7 @@ class _CreditCardsPageState extends ConsumerState<CreditCardsPage> {
         children: [
           CircleAvatar(
             radius: 16,
-            backgroundColor: Colors.amber.shade100,
+            backgroundColor: context.kuanto.colors.warning.withAlpha(28),
             child: Icon(Icons.help_outline,
                 size: 18, color: context.kuanto.colors.warning),
           ),
@@ -1096,7 +1102,7 @@ class _CreditCardsPageState extends ConsumerState<CreditCardsPage> {
                 ),
                 Text(
                   '${percent.toStringAsFixed(1)}% da fatura',
-                  style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                  style: TextStyle(fontSize: 12, color: context.kuanto.colors.textSecondary),
                 ),
               ],
             ),
@@ -1142,7 +1148,7 @@ class _CreditCardsPageState extends ConsumerState<CreditCardsPage> {
               ),
               Text(
                 '${percent.toStringAsFixed(1)}% da fatura',
-                style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                style: TextStyle(fontSize: 12, color: context.kuanto.colors.textSecondary),
               ),
             ],
           ),
@@ -1201,16 +1207,15 @@ class _CreditCardsPageState extends ConsumerState<CreditCardsPage> {
         if (card != null && invoiceTotal > 0 && spent > invoiceTotal)
           Card(
             margin: const EdgeInsets.only(bottom: 8),
-            color: Colors.amber.shade50,
+            color: context.kuanto.colors.warning.withAlpha(18),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(10),
-              side: BorderSide(color: Colors.amber.shade300),
+              side: BorderSide(color: context.kuanto.colors.warning.withAlpha(100)),
             ),
             child: ListTile(
-              leading: const CircleAvatar(
-                backgroundColor: Color(0xFFFFECB3),
-                child:
-                    Icon(Icons.warning_amber_rounded, color: Color(0xFFE65100)),
+              leading: CircleAvatar(
+                backgroundColor: context.kuanto.colors.warning.withAlpha(28),
+                child: Icon(Icons.warning_amber_rounded, color: context.kuanto.colors.warning),
               ),
               title: const Text(
                 'Lançamentos superaram a fatura configurada',
@@ -1218,7 +1223,7 @@ class _CreditCardsPageState extends ConsumerState<CreditCardsPage> {
               ),
               subtitle: Text(
                 'Fatura informada: ${CurrencyFormatter.format(invoiceTotal)} • Total lançado: ${CurrencyFormatter.format(spent)}',
-                style: const TextStyle(fontSize: 12),
+                style: TextStyle(fontSize: 12, color: context.kuanto.colors.textSecondary),
               ),
               trailing: TextButton(
                 onPressed: () => _openInvoiceDialog(
@@ -1234,23 +1239,23 @@ class _CreditCardsPageState extends ConsumerState<CreditCardsPage> {
         if (difference > 0)
           Card(
             margin: const EdgeInsets.only(bottom: 8),
-            color: Colors.amber.shade50.withOpacity(0.7),
+            color: context.kuanto.colors.warning.withAlpha(28),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(10),
-              side: BorderSide(color: Colors.amber.shade200),
+              side: BorderSide(color: context.kuanto.colors.warning.withAlpha(77)),
             ),
             child: ListTile(
               leading: CircleAvatar(
-                backgroundColor: Colors.amber.shade100,
+                backgroundColor: context.kuanto.colors.warning.withAlpha(28),
                 child: Icon(Icons.help_outline, color: context.kuanto.colors.warning),
               ),
               title: const Text(
                 'Gastos não informados (Diferença)',
                 style: TextStyle(fontWeight: FontWeight.w600),
               ),
-              subtitle: const Text(
+              subtitle: Text(
                 'Compras não cadastradas nesta fatura',
-                style: TextStyle(fontSize: 12),
+                style: TextStyle(fontSize: 12, color: context.kuanto.colors.textSecondary),
               ),
               trailing: Text(
                 CurrencyFormatter.format(difference),
@@ -1272,13 +1277,13 @@ class _CreditCardsPageState extends ConsumerState<CreditCardsPage> {
             if (txs.isEmpty && difference <= 0) {
               return Card(
                 elevation: 0,
-                color: Colors.grey.shade100,
-                child: const Padding(
-                  padding: EdgeInsets.all(24),
+                color: context.kuanto.colors.surface2,
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
                   child: Center(
                     child: Text(
                       'Nenhum lançamento registrado nesta fatura.',
-                      style: TextStyle(color: Colors.grey),
+                      style: TextStyle(color: context.kuanto.colors.textSecondary),
                     ),
                   ),
                 ),
@@ -1292,7 +1297,7 @@ class _CreditCardsPageState extends ConsumerState<CreditCardsPage> {
                     margin: const EdgeInsets.symmetric(vertical: 4),
                     child: ListTile(
                       leading: CircleAvatar(
-                        backgroundColor: context.kuanto.colors.expense.withOpacity(0.12),
+                        backgroundColor: context.kuanto.colors.expense.withAlpha(30),
                         child: Icon(Icons.credit_card,
                             color: context.kuanto.colors.expense),
                       ),

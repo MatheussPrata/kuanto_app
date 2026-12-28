@@ -13,56 +13,53 @@ import 'package:kuanto_app/core/database/app_database.dart' as db;
 import 'package:kuanto_app/core/storage/secure_storage_config.dart';
 import 'package:kuanto_app/features/transactions/services/transaction_reminder_service.dart';
 
-/// Resultado de uma sincronizacao/restauracao com o servidor.
-class SyncOutcome {
-  const SyncOutcome({
-    this.pushed = 0,
-    this.pulled = 0,
-    this.failed = 0,
-    this.skipped = false,
-    this.offline = false,
-    this.message,
-  });
-
-  /// Registos enviados com sucesso.
-  final int pushed;
-
-  /// Registos recebidos do servidor.
-  final int pulled;
-
-  /// Registos que o servidor recusou.
-  final int failed;
-
-  /// A operacao nao foi executada (modo convidado ou base ja preenchida).
-  final bool skipped;
-
-  /// Sem ligacao ao servidor; os dados locais continuam validos.
-  final bool offline;
-
-  final String? message;
-
-  bool get hasChanges => pushed > 0 || pulled > 0;
-
-  String get summary {
-    if (offline) return 'Sem ligacao ao servidor. Dados locais mantidos.';
-    if (skipped && pulled == 0) return message ?? 'Nada para sincronizar.';
-    if (failed > 0) {
-      return 'Sincronizacao parcial: $pushed enviados, $pulled recebidos, '
-          '$failed com erro.';
-    }
-    if (pulled > 0) {
-      return 'Sincronizado: $pulled registos restaurados, $pushed enviados.';
-    }
-    return 'Sincronizado: $pushed registos enviados.';
-  }
-}
+part 'sync_service_serializers.dart';
 
 /// Envio (push) e restauracao (pull) dos dados do utilizador.
 ///
 /// Fonte da verdade continua a ser o SQLite local — o servidor existe para
 /// sobreviver a uma desinstalacao ou a um aparelho novo.
 class SyncService {
-  SyncService({
+  static final SyncService _instance = SyncService._internal();
+
+  /// Singleton used by every repository so the [_runningPush] /
+  /// [_runningPull] locks are shared across the whole app.
+  ///
+  /// When explicit dependencies are provided a fresh instance is created
+  /// instead (tests inject a fake [DioClient]/[db.AppDatabase]/storage).
+  factory SyncService({
+    DioClient? dioClient,
+    db.AppDatabase? database,
+    FlutterSecureStorage? storage,
+  }) {
+    if (dioClient != null || database != null || storage != null) {
+      return SyncService._withDependencies(
+        dioClient: dioClient,
+        database: database,
+        storage: storage,
+      );
+    }
+    return _instance;
+  }
+
+  static SyncService get instance => _instance;
+
+  SyncService._internal()
+      : _dioClient = DioClient(),
+        _db = db.AppDatabase(),
+        _storage = SecureStorageConfig.create();
+
+  SyncService._withDependencies({
+    DioClient? dioClient,
+    db.AppDatabase? database,
+    FlutterSecureStorage? storage,
+  })  : _dioClient = dioClient ?? DioClient(),
+        _db = database ?? db.AppDatabase(),
+        _storage = storage ?? SecureStorageConfig.create();
+
+  /// Closes the in-flight locks. Exists only to keep the public surface
+  /// explicit for tests that construct their own instance.
+  SyncService.forTesting({
     DioClient? dioClient,
     db.AppDatabase? database,
     FlutterSecureStorage? storage,
@@ -80,6 +77,35 @@ class SyncService {
 
   /// Evita dois pulls simultaneos (abertura + evento SSE + resumed).
   Future<SyncOutcome>? _runningPull;
+
+  /// Marca que um pull foi pedido enquanto outro ainda estava em curso.
+  ///
+  /// Assim um evento SSE que chegue durante um pull nao e descartado: o pull
+  /// em curso e repetido uma vez terminado.
+  bool _pendingPull = false;
+
+  /// Ultimos conflitos/falhas reportados por um push.
+  List<SyncPendingIssue> _lastIssues = const [];
+
+  List<SyncPendingIssue> get lastIssues => List.unmodifiable(_lastIssues);
+
+  /// Resultado da ultima reconciliacao de orfaos.
+  ///
+  /// Quando a trava anti-faxina bloqueia a remocao, [lastReconcileWarning]
+  /// fica preenchido para a UI nunca falhar em silencio.
+  String? _lastReconcileWarning;
+  String? get lastReconcileWarning => _lastReconcileWarning;
+
+  String? _lastReconcileInfo;
+  String? get lastReconcileInfo => _lastReconcileInfo;
+
+  /// Momento da ultima sincronizacao concluida sem falhas e com rede.
+  DateTime? _lastSuccessfulSyncAt;
+
+  DateTime? get lastSuccessfulSyncAt => _lastSuccessfulSyncAt;
+
+  /// Marca, por utilizador, que a reconciliacao completa de orfaos ja correu.
+  static const String _reconcileDonePrefix = 'sync_full_reconcile_v1_';
 
   String _cursorKey(String userId) => 'sync_last_pull_$userId';
 
@@ -126,6 +152,23 @@ class SyncService {
     return row.read(count) ?? 0;
   }
 
+  /// Indica se esta abertura deve forcar um pull completo com reconciliacao.
+  ///
+  /// A reconciliacao de orfaos so precisa de correr uma vez por utilizador
+  /// apos a atualizacao; depois disso o delta (`?since=`) volta a ser usado.
+  Future<bool> needsOneTimeFullReconcile() async {
+    if (await isGuestMode()) return false;
+    final userId = await currentUserId();
+    if (userId.isEmpty) return false;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final done = prefs.getBool('$_reconcileDonePrefix$userId') ?? false;
+      return !done;
+    } catch (_) {
+      return false;
+    }
+  }
+
   // -------------------------------------------------------------------- push
 
   /// Envia tudo o que esta pendente: eliminacoes, categorias, subcategorias,
@@ -139,7 +182,12 @@ class SyncService {
 
     final future = _pushOnce();
     _runningPush = future;
-    return future.whenComplete(() => _runningPush = null);
+    return future.whenComplete(() => _runningPush = null).then((outcome) {
+      if (outcome.failed == 0 && !outcome.offline) {
+        _lastSuccessfulSyncAt = DateTime.now();
+      }
+      return outcome;
+    });
   }
 
   Future<SyncOutcome> _pushOnce() async {
@@ -159,16 +207,7 @@ class SyncService {
         categories.where((c) => !c.isSynced).toList(growable: false);
     if (unsyncedCategories.isNotEmpty) {
       payload['categories'] = [
-        for (final c in unsyncedCategories)
-          {
-            'id': c.id,
-            'name': c.name,
-            'color': c.color,
-            'icon': c.icon,
-            'isDefault': c.isDefault,
-            'isExpenseDefault': c.isExpenseDefault,
-            'sortOrder': c.sortOrder,
-          }
+        for (final c in unsyncedCategories) _categoryToJson(c)
       ];
     }
 
@@ -177,13 +216,7 @@ class SyncService {
         subcategories.where((s) => !s.isSynced).toList(growable: false);
     if (unsyncedSubcategories.isNotEmpty) {
       payload['subcategories'] = [
-        for (final s in unsyncedSubcategories)
-          {
-            'id': s.id,
-            'categoryId': s.categoryId,
-            'name': s.name,
-            'sortOrder': s.sortOrder,
-          }
+        for (final s in unsyncedSubcategories) _subcategoryToJson(s)
       ];
     }
 
@@ -193,29 +226,27 @@ class SyncService {
         .toList(growable: false);
     if (unsyncedCreditCards.isNotEmpty) {
       payload['creditCards'] = [
-        for (final c in unsyncedCreditCards)
-          {
-            'id': c.id,
-            'name': c.name,
-            'color': c.color,
-            'lastFourDigits': c.lastFourDigits,
-            'brand': c.brand,
-            'limitAmount': c.limitAmount,
-            'closingDay': c.closingDay,
-            'dueDay': c.dueDay,
-            'isActive': c.isActive,
-            'sortOrder': c.sortOrder,
-          }
+        for (final c in unsyncedCreditCards) _creditCardToJson(c)
       ];
     }
 
     final transactions = await (_db.select(_db.transactions)
-          ..where((t) => t.isSynced.equals(false)))
+          ..where(
+              (t) => t.isSynced.equals(false) & t.partnerSynced.equals(false)))
         .get();
     if (transactions.isNotEmpty) {
-      payload['transactions'] = [
-        for (final t in transactions) _transactionToJson(t)
-      ];
+      final serialized = <Map<String, dynamic>>[];
+      for (final t in transactions) {
+        final baseServerUpdatedAt =
+            await _db.getServerUpdatedAt('transaction:${t.id}');
+        serialized.add(
+          _transactionToJson(
+            t,
+            baseUpdatedAtOverride: baseServerUpdatedAt,
+          ),
+        );
+      }
+      payload['transactions'] = serialized;
     }
 
     final recurring = await (_db.select(_db.recurringTransactions)
@@ -293,7 +324,9 @@ class SyncService {
       if (response.statusCode != 200 && response.statusCode != 201) {
         return SyncOutcome(
           pushed: pushed,
-          failed: transactions.length + recurring.length,
+          failed: payload.values
+              .where((section) => section is List)
+              .fold<int>(0, (sum, section) => sum + (section as List).length),
           message: 'O servidor recusou a sincronizacao.',
         );
       }
@@ -303,6 +336,36 @@ class SyncService {
         if (data is Map && data['failedIds'] is List)
           for (final id in data['failedIds'] as List) id.toString()
       };
+
+      final issues = <SyncPendingIssue>[
+        if (data is Map && data['failedIds'] is List)
+          for (final id in data['failedIds'] as List)
+            SyncPendingIssue(
+              entityType: 'unknown',
+              id: id.toString(),
+              reason: 'rejected_by_server',
+            ),
+        if (data is Map && data['conflicts'] is List)
+          for (final item in data['conflicts'] as List)
+            if (item is Map)
+              SyncPendingIssue(
+                entityType: item['entityType']?.toString() ?? 'unknown',
+                id: item['id']?.toString() ?? '',
+                reason: item['reason']?.toString() ?? 'conflict',
+              ),
+      ];
+      for (final issue in issues) {
+        if (issue.id.isNotEmpty) failedIds.add(issue.id);
+      }
+      _lastIssues = issues;
+
+      final serverTime = data is Map ? data['serverTime']?.toString() : null;
+      if (serverTime != null && serverTime.isNotEmpty) {
+        for (final t in transactions) {
+          if (failedIds.contains(t.id)) continue;
+          await _db.setServerUpdatedAt('transaction:${t.id}', serverTime);
+        }
+      }
 
       await _markCategoriesSynced(unsyncedCategories, failedIds);
       await _markSubcategoriesSynced(unsyncedSubcategories, failedIds);
@@ -330,12 +393,20 @@ class SyncService {
         ...unsyncedAlerts.map((a) => a.id),
       ];
       final rejected = sent.where(failedIds.contains).length;
+      final extraConflicts = issues
+          .where((issue) =>
+              issue.id.isNotEmpty &&
+              !sent.contains(issue.id) &&
+              failedIds.contains(issue.id))
+          .length;
       pushed += sent.length - rejected;
-      failed += rejected;
+      failed += rejected + extraConflicts;
     } on DioException {
       return SyncOutcome(
         pushed: pushed,
-        failed: transactions.length + recurring.length,
+        failed: payload.values
+            .where((section) => section is List)
+            .fold<int>(0, (sum, section) => sum + (section as List).length),
         offline: true,
       );
     }
@@ -522,7 +593,11 @@ class SyncService {
   /// grava o `serverTime` para os proximos deltas serem instantaneos.
   Future<SyncOutcome> pullDelta() {
     final running = _runningPull;
-    if (running != null) return running;
+    if (running != null) {
+      // Ja existe um pull em curso: pede para repetir assim que terminar.
+      _pendingPull = true;
+      return running;
+    }
 
     final future = _pullDeltaOnce();
     _runningPull = future;
@@ -530,6 +605,8 @@ class SyncService {
   }
 
   Future<SyncOutcome> _pullDeltaOnce() async {
+    _pendingPull = false;
+
     if (await isGuestMode()) {
       return const SyncOutcome(
         skipped: true,
@@ -538,8 +615,40 @@ class SyncService {
     }
 
     final userId = await currentUserId();
-    final since = await _readCursor(userId);
-    return _pullFromServer(userId: userId, since: since);
+
+    var totalPulled = 0;
+    SyncOutcome? last;
+    // Seguranca: no maximo 3 pulls consecutivos, mesmo que cheguem mais
+    // eventos durante a repeticao.
+    for (var attempt = 0; attempt < 3; attempt++) {
+      _pendingPull = false;
+      final since = await _readCursor(userId);
+      last = await _pullFromServer(userId: userId, since: since);
+      totalPulled += last.pulled;
+      if (!_pendingPull) break;
+    }
+    _pendingPull = false;
+
+    final base = last ?? const SyncOutcome();
+    return SyncOutcome(
+      pushed: base.pushed,
+      pulled: totalPulled,
+      failed: base.failed,
+      skipped: base.skipped,
+      offline: base.offline,
+      message: base.message,
+    );
+  }
+
+  /// Pull disparado na abertura da app.
+  ///
+  /// Na primeira abertura apos atualizar faz um pull completo
+  /// ([restore]) para reconciliar orfaos; nas seguintes usa o delta rapido.
+  Future<SyncOutcome> pullForStartup() async {
+    if (await needsOneTimeFullReconcile()) {
+      return restore(onlyIfEmpty: false);
+    }
+    return pullDelta();
   }
 
   /// Baixa os dados do utilizador a partir do servidor.
@@ -563,12 +672,13 @@ class SyncService {
     }
 
     final userId = await currentUserId();
-    return _pullFromServer(userId: userId);
+    return _pullFromServer(userId: userId, reconcileOrphans: true);
   }
 
   Future<SyncOutcome> _pullFromServer({
     required String userId,
     String? since,
+    bool reconcileOrphans = false,
   }) async {
     Map<String, dynamic> data;
     try {
@@ -592,28 +702,159 @@ class SyncService {
       for (final t in tombstones) '${t.entityType}:${t.remoteId}'
     };
 
+    var hadSkippedItems = false;
     var pulled = 0;
+    String? reconcileWarning;
     pulled += await _restoreCategories(data['categories'], userId, blocked);
     pulled +=
         await _restoreSubcategories(data['subcategories'], userId, blocked);
     pulled += await _restoreCreditCards(data['creditCards'], userId, blocked);
     pulled += await _restoreTags(data['tags'], userId, blocked);
     pulled += await _restoreTransactions(data['transactions'], userId, blocked);
+
+    if (reconcileOrphans &&
+        since == null &&
+        data['incremental'] != true &&
+        data['transactions'] is List) {
+      final remoteIds = <String>{
+        for (final item in data['transactions'] as List)
+          if (item is Map && item['id']?.toString().isNotEmpty == true)
+            item['id']!.toString(),
+      };
+      final syncedLocal = await (_db.select(_db.transactions)
+            ..where(
+                (t) => t.isSynced.equals(true) & t.partnerSynced.equals(false)))
+          .get();
+
+      var removedCount = 0;
+      if (syncedLocal.isNotEmpty) {
+        if (remoteIds.isEmpty) {
+          reconcileWarning =
+              'Reconciliacao bloqueada: servidor retornou lista vazia.';
+        } else {
+          final toDelete = syncedLocal
+              .where((t) => !remoteIds.contains(t.id))
+              .toList(growable: false);
+          final maxAllowedDeletes = (syncedLocal.length * 0.20).floor();
+          if (toDelete.isNotEmpty && toDelete.length > maxAllowedDeletes) {
+            reconcileWarning =
+                'Reconciliacao bloqueada por seguranca: servidor retornou '
+                'muito menos itens (${remoteIds.length}) que o local '
+                '(${syncedLocal.length}).';
+          } else if (toDelete.isNotEmpty) {
+            await _db.backupLocalDatabase(suffix: 'pre_reconcile');
+            for (final t in toDelete) {
+              final removed = await (_db.delete(_db.transactions)
+                    ..where((r) =>
+                        r.id.equals(t.id) &
+                        r.isSynced.equals(true) &
+                        r.partnerSynced.equals(false)))
+                  .go();
+              removedCount += removed;
+              pulled += removed;
+            }
+          }
+        }
+      }
+
+      if (reconcileWarning != null) {
+        // Trava anti-faxina ativa: avisa a UI e NAO marca como concluido,
+        // para tentar de novo na proxima abertura.
+        _lastReconcileWarning = reconcileWarning;
+        _lastReconcileInfo = null;
+      } else {
+        _lastReconcileWarning = null;
+        _lastReconcileInfo = removedCount > 0
+            ? 'Reconciliacao concluida: $removedCount item(ns) orfao(s) '
+                'removido(s) com backup previo.'
+            : 'Reconciliacao concluida: base local alinhada ao servidor.';
+        try {
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.setBool('$_reconcileDonePrefix$userId', true);
+        } catch (_) {}
+      }
+    }
+
     pulled += await _restoreReceipts(data['receipts'], blocked);
     pulled +=
         await _restoreRecurring(data['recurringTransactions'], userId, blocked);
-    pulled += await _restorePlans(data['budgetPlans'], userId);
+    pulled += await _restorePlans(data['budgetPlans'], userId, blocked);
     pulled += await _restoreGoals(data['goals'], blocked);
     pulled += await _restoreAppSettings(data['appSettings'], blocked);
     pulled += await _restoreBudgetAlerts(data['budgetAlerts'], blocked);
     pulled += await _applyRemoteDeletions(data['deletions']);
 
-    await _saveCursor(userId, data['serverTime']?.toString());
+    hadSkippedItems = hadSkippedItems ||
+        await _hasPendingLocalConflict(data, blocked) ||
+        _hasBlockedRemoteItem(data, blocked);
+    if (!hadSkippedItems && reconcileWarning == null) {
+      await _saveCursor(userId, data['serverTime']?.toString());
+    }
 
     // Num aparelho novo ou apos novos lancamentos os lembretes sao reagendados.
     if (pulled > 0) await _rescheduleRestoredReminders();
 
-    return SyncOutcome(pulled: pulled);
+    _lastSuccessfulSyncAt = DateTime.now();
+
+    return SyncOutcome(
+      pulled: pulled,
+      skipped: hadSkippedItems,
+      message: reconcileWarning ??
+          (hadSkippedItems
+              ? 'Itens pulados: versao local pendente. Tente sincronizar novamente.'
+              : null),
+    );
+  }
+
+  Future<bool> _hasPendingLocalConflict(
+    Map<String, dynamic> data,
+    Set<String> blocked,
+  ) async {
+    final raw = data['transactions'];
+    if (raw is! List) return false;
+    final ids = <String>{
+      for (final item in raw)
+        if (item is Map && item['id']?.toString().isNotEmpty == true)
+          item['id']!.toString(),
+    };
+    if (ids.isEmpty) return false;
+    final rows = await (_db.select(_db.transactions)
+          ..where((t) => t.isSynced.equals(false) & t.id.isIn(ids)))
+        .get();
+    return rows.any((row) => !blocked.contains('transaction:${row.id}'));
+  }
+
+  bool _hasBlockedRemoteItem(
+    Map<String, dynamic> data,
+    Set<String> blocked,
+  ) {
+    const sections = <String, String>{
+      'categories': 'category',
+      'subcategories': 'subcategory',
+      'creditCards': 'creditCard',
+      'tags': 'tag',
+      'transactions': 'transaction',
+      'receipts': 'receipt',
+      'recurringTransactions': 'recurring',
+      'budgetPlans': 'budgetPlan',
+      'goals': 'goal',
+      'appSettings': 'appSetting',
+      'budgetAlerts': 'budgetAlert',
+    };
+    for (final entry in sections.entries) {
+      final raw = data[entry.key];
+      if (raw is! List) continue;
+      for (final item in raw) {
+        if (item is! Map) continue;
+        final id = item['id']?.toString() ?? item['key']?.toString();
+        if (id != null &&
+            id.isNotEmpty &&
+            blocked.contains('${entry.value}:$id')) {
+          return true;
+        }
+      }
+    }
+    return false;
   }
 
   Future<int> _restoreCategories(
@@ -633,8 +874,7 @@ class SyncService {
       final name = json['name']?.toString() ?? '';
       if (name.isEmpty) continue;
 
-      final color =
-          (json['color'] is num) ? (json['color'] as num).toInt() : 0;
+      final color = (json['color'] is num) ? (json['color'] as num).toInt() : 0;
       final icon = json['icon']?.toString() ?? 'category';
       final isDefault = json['isDefault'] as bool? ?? false;
       final isExpenseDefault = json['isExpenseDefault'] as bool? ?? true;
@@ -841,19 +1081,32 @@ class SyncService {
       if (id == null || id.isEmpty) continue;
       if (blocked.contains('transaction:$id')) continue;
 
-      final date = DateTime.tryParse(json['date']?.toString() ?? '');
+      final date = _parseCalendarDateLocal(json['date']);
       if (date == null) continue;
 
-      final createdAt =
-          DateTime.tryParse(json['createdAt']?.toString() ?? '') ?? date;
-      final updatedAt =
-          DateTime.tryParse(json['updatedAt']?.toString() ?? '') ?? createdAt;
+      final createdAt = _requiredDateLocal(json['createdAt']) ?? date;
+      final updatedAt = _requiredDateLocal(json['updatedAt']) ?? createdAt;
+
+      final rawUpdatedAt = json['updatedAt']?.toString();
+      if (rawUpdatedAt != null && rawUpdatedAt.isNotEmpty) {
+        await _db.setServerUpdatedAt('transaction:$id', rawUpdatedAt);
+      }
+
+      final incomingAmount = _toDouble(json['amount']);
+      final incomingDescription = json['description']?.toString() ?? '';
+      final incomingIsPaid = json['isPaid'] as bool? ?? true;
 
       final existing = local[id];
       if (existing != null) {
         // Alteracoes locais ainda nao enviadas ganham.
         if (!existing.isSynced) continue;
-        if (!updatedAt.isAfter(existing.updatedAt)) continue;
+        final isNewer = updatedAt.isAfter(existing.updatedAt);
+        final sameInstantButDiffers = !updatedAt.isBefore(existing.updatedAt) &&
+            ((existing.amount - incomingAmount).abs() > 0.001 ||
+                existing.date != date ||
+                existing.isPaid != incomingIsPaid ||
+                existing.description != incomingDescription);
+        if (!isNewer && !sameInstantButDiffers) continue;
       }
 
       final incomingReceiptId = json['receiptId']?.toString();
@@ -866,8 +1119,8 @@ class SyncService {
             db.TransactionsCompanion(
               id: Value(id),
               userId: Value(json['userId']?.toString() ?? userId),
-              amount: Value(_toDouble(json['amount'])),
-              description: Value(json['description']?.toString() ?? ''),
+              amount: Value(incomingAmount),
+              description: Value(incomingDescription),
               date: Value(date),
               categoryId: Value(json['categoryId']?.toString()),
               subcategoryId: Value(json['subcategoryId']?.toString()),
@@ -878,6 +1131,7 @@ class SyncService {
               installmentNumber: Value(json['installmentNumber'] as int? ?? 1),
               totalInstallments: Value(json['totalInstallments'] as int? ?? 1),
               installmentGroupId: Value(json['installmentGroupId']?.toString()),
+              isPaid: Value(incomingIsPaid),
               notes: Value(json['notes']?.toString()),
               ownerId: Value(json['ownerId']?.toString()),
               partnerSynced: Value(json['partnerSynced'] as bool? ?? false),
@@ -910,11 +1164,8 @@ class SyncService {
       final existing = local[id];
       if (existing != null && !existing.isSynced) continue;
 
-      final issueDate =
-          DateTime.tryParse(json['issueDate']?.toString() ?? '') ??
-              DateTime.now();
-      final createdAt =
-          DateTime.tryParse(json['createdAt']?.toString() ?? '') ?? issueDate;
+      final issueDate = _requiredDateLocal(json['issueDate']) ?? DateTime.now();
+      final createdAt = _requiredDateLocal(json['createdAt']) ?? issueDate;
       final updatedAt = _optionalDate(json['updatedAt']) ?? createdAt;
       final transactionId = json['transactionId']?.toString() ?? '';
       final totalAmount = _toDouble(json['totalAmount']);
@@ -1049,9 +1300,8 @@ class SyncService {
       if (id == null || id.isEmpty) continue;
       if (blocked.contains('recurring:$id')) continue;
 
-      final startDate = DateTime.tryParse(json['startDate']?.toString() ?? '');
-      final nextDueDate =
-          DateTime.tryParse(json['nextDueDate']?.toString() ?? '');
+      final startDate = _requiredDateLocal(json['startDate']);
+      final nextDueDate = _requiredDateLocal(json['nextDueDate']);
       if (startDate == null || nextDueDate == null) continue;
 
       final existing = local[id];
@@ -1074,9 +1324,8 @@ class SyncService {
               isActive: Value(json['isActive'] as bool? ?? true),
               nextDueDate: Value(nextDueDate),
               lastGeneratedAt: Value(_optionalDate(json['lastGeneratedAt'])),
-              createdAt: Value(
-                  DateTime.tryParse(json['createdAt']?.toString() ?? '') ??
-                      startDate),
+              createdAt:
+                  Value(_requiredDateLocal(json['createdAt']) ?? startDate),
               isSynced: const Value(true),
             ),
           );
@@ -1086,25 +1335,37 @@ class SyncService {
   }
 
   /// Planos individuais voltam para o aparelho; os do casal vem do parceiro.
-  Future<int> _restorePlans(dynamic raw, String userId) async {
+  Future<int> _restorePlans(
+      dynamic raw, String userId, Set<String> blocked) async {
     if (raw is! List) return 0;
     final local = {
       for (final row in await _db.select(_db.budgetPlans).get())
-        '${row.month.toIso8601String().substring(0, 7)}:${row.scope}': row
+        '${row.month.year}-${row.month.month.toString().padLeft(2, '0')}:${row.scope}':
+            row
     };
     var count = 0;
     for (final item in raw) {
       if (item is! Map) continue;
       final json = Map<String, dynamic>.from(item);
-      final month = DateTime.tryParse(json['month']?.toString() ?? '');
+      final planId = json['id']?.toString();
+      if (planId != null &&
+          planId.isNotEmpty &&
+          (blocked.contains('budget_plan:$planId') ||
+              blocked.contains('budgetPlan:$planId'))) {
+        continue;
+      }
+      final month = _requiredDateLocal(json['month']);
       if (month == null) continue;
 
       final scope =
           json['scope']?.toString() == 'couple' ? 'couple' : 'individual';
-      final updatedAt =
-          DateTime.tryParse(json['updatedAt']?.toString() ?? '') ??
-              DateTime.now();
-      final key = '${month.toIso8601String().substring(0, 7)}:$scope';
+      if (blocked.contains(
+          'budget_plan:${month.year}-${month.month.toString().padLeft(2, '0')}:$scope')) {
+        continue;
+      }
+      final updatedAt = _requiredDateLocal(json['updatedAt']) ?? DateTime.now();
+      final key =
+          '${month.year}-${month.month.toString().padLeft(2, '0')}:$scope';
       final existing = local[key];
 
       if (existing != null) {
@@ -1127,9 +1388,8 @@ class SyncService {
                   Value(_jsonString(json['categories'], fallback: '[]')),
               notificationsJson:
                   Value(_jsonString(json['notifications'], fallback: '{}')),
-              createdAt: Value(
-                  DateTime.tryParse(json['createdAt']?.toString() ?? '') ??
-                      normalized),
+              createdAt:
+                  Value(_requiredDateLocal(json['createdAt']) ?? normalized),
               updatedAt: Value(updatedAt),
               isSynced: const Value(true),
             ),
@@ -1332,6 +1592,11 @@ class SyncService {
           deleted = await (_db.delete(_db.budgetAlerts)
                 ..where((a) => a.id.equals(id) & a.isSynced.equals(true)))
               .go();
+        case 'budget_plan':
+        case 'budgetPlan':
+          deleted = await (_db.delete(_db.budgetPlans)
+                ..where((p) => p.id.equals(id) & p.isSynced.equals(true)))
+              .go();
         default:
           continue;
       }
@@ -1347,175 +1612,5 @@ class SyncService {
     } catch (_) {
       // Um lembrete que falha nao impede o restauro dos dados.
     }
-  }
-
-  // --------------------------------------------------------------- helpers
-
-  Map<String, dynamic> _transactionToJson(db.Transaction t) => {
-        'id': t.id,
-        'userId': t.userId,
-        'amount': t.amount,
-        'description': t.description,
-        'date': t.date.toIso8601String(),
-        'categoryId': t.categoryId,
-        'subcategoryId': t.subcategoryId,
-        'creditCardId': t.creditCardId,
-        'paymentMethod': t.paymentMethod,
-        'isExpense': t.isExpense,
-        'isInstallment': t.isInstallment,
-        'installmentNumber': t.installmentNumber,
-        'totalInstallments': t.totalInstallments,
-        'installmentGroupId': t.installmentGroupId,
-        'notes': t.notes,
-        'ownerId': t.ownerId,
-        'partnerSynced': t.partnerSynced,
-        'reminderEnabled': t.reminderEnabled,
-        'receiptId': t.receiptId,
-        'tagId': t.tagId,
-        'createdAt': t.createdAt.toIso8601String(),
-        'updatedAt': t.updatedAt.toIso8601String(),
-      };
-
-  Map<String, dynamic> _receiptToJson(
-    db.Receipt r,
-    List<db.ReceiptItem> items,
-  ) =>
-      {
-        'id': r.id,
-        'transactionId': r.transactionId,
-        'establishmentName': r.establishmentName,
-        'establishmentCnpj': r.establishmentCnpj,
-        'issueDate': r.issueDate.toIso8601String(),
-        'totalAmount': r.totalAmount,
-        'subtotalAmount': r.subtotalAmount,
-        'totalDiscount': r.totalDiscount,
-        'discountAmount': r.discountAmount,
-        'paymentMethod': r.paymentMethod,
-        'accessKey': r.accessKey,
-        'rawUrl': r.rawUrl,
-        'createdAt': r.createdAt.toIso8601String(),
-        'updatedAt': (r.updatedAt ?? r.createdAt).toIso8601String(),
-        'items': [
-          for (final item in items)
-            {
-              'id': item.id,
-              'receiptId': item.receiptId,
-              'name': item.name,
-              'code': item.code,
-              'quantity': item.quantity,
-              'unit': item.unit,
-              'unitPrice': item.unitPrice,
-              'grossTotal': item.grossTotal,
-              'totalPrice': item.totalPrice,
-              'discount': item.discount,
-              'category': item.category,
-              'sortOrder': item.sortOrder,
-              'createdAt': item.createdAt?.toIso8601String(),
-              'updatedAt': item.updatedAt?.toIso8601String(),
-            },
-        ],
-      };
-
-  Map<String, dynamic> _recurringToJson(db.RecurringTransaction r) => {
-        'id': r.id,
-        'userId': r.userId,
-        'description': r.description,
-        'amount': r.amount,
-        'type': r.type,
-        'categoryId': r.categoryId,
-        'subcategoryId': r.subcategoryId,
-        'creditCardId': r.creditCardId,
-        'frequency': r.frequency,
-        'dayOfMonth': r.dayOfMonth,
-        'startDate': r.startDate.toIso8601String(),
-        'endDate': r.endDate?.toIso8601String(),
-        'isActive': r.isActive,
-        'nextDueDate': r.nextDueDate.toIso8601String(),
-        'lastGeneratedAt': r.lastGeneratedAt?.toIso8601String(),
-        'createdAt': r.createdAt.toIso8601String(),
-      };
-
-  Map<String, dynamic> _planToJson(db.BudgetPlan p) => {
-        'id': p.id,
-        'userId': p.userId,
-        'month': p.month.toIso8601String(),
-        'scope': p.scope,
-        'incomeMode': p.incomeMode,
-        'manualIncome': p.manualIncome,
-        'monthlyBudget': p.monthlyBudget,
-        'categories': _decodeJson(p.categoriesJson, fallback: const []),
-        'notifications': _decodeJson(p.notificationsJson, fallback: const {}),
-        'createdAt': p.createdAt.toIso8601String(),
-        'updatedAt': p.updatedAt.toIso8601String(),
-      };
-
-  Map<String, dynamic> _goalToJson(db.Goal g) => {
-        'id': g.id,
-        'name': g.name,
-        'targetAmount': g.targetAmount,
-        'savedAmount': g.savedAmount,
-        'targetDate': g.targetDate?.toIso8601String(),
-        'color': g.color,
-        'isArchived': g.isArchived,
-        'createdAt': g.createdAt.toIso8601String(),
-        'updatedAt': (g.updatedAt ?? g.createdAt).toIso8601String(),
-      };
-
-  Map<String, dynamic> _tagToJson(db.Tag t) => {
-        'id': t.id,
-        'userId': t.userId,
-        'name': t.name,
-        'color': t.color,
-        'icon': t.icon,
-        'kind': t.kind,
-        'startDate': t.startDate?.toIso8601String(),
-        'endDate': t.endDate?.toIso8601String(),
-        'isArchived': t.isArchived,
-        'createdAt': t.createdAt.toIso8601String(),
-        'updatedAt': t.updatedAt.toIso8601String(),
-      };
-
-  Map<String, dynamic> _appSettingToJson(db.AppSetting s) => {
-        'key': s.key,
-        'value': s.value,
-      };
-
-  Map<String, dynamic> _budgetAlertToJson(db.BudgetAlert a) => {
-        'id': a.id,
-        'planId': a.planId,
-        'categoryId': a.categoryId,
-        'categoryName': a.categoryName,
-        'scope': a.scope,
-        'threshold': a.threshold,
-        'spentAmount': a.spentAmount,
-        'allocatedAmount': a.allocatedAmount,
-        'triggeredAt': a.triggeredAt.toIso8601String(),
-        'read': a.read,
-        'dismissed': a.dismissed,
-      };
-
-  static double _toDouble(dynamic value) {
-    if (value is num) return value.toDouble();
-    return double.tryParse(value?.toString() ?? '') ?? 0;
-  }
-
-  static DateTime? _optionalDate(dynamic value) {
-    if (value == null) return null;
-    return DateTime.tryParse(value.toString());
-  }
-
-  static dynamic _decodeJson(String raw, {required dynamic fallback}) {
-    if (raw.trim().isEmpty) return fallback;
-    try {
-      return jsonDecode(raw);
-    } catch (_) {
-      return fallback;
-    }
-  }
-
-  static String _jsonString(dynamic value, {required String fallback}) {
-    if (value == null) return fallback;
-    if (value is String) return value.trim().isEmpty ? fallback : value;
-    return jsonEncode(value);
   }
 }

@@ -21,7 +21,10 @@ import 'package:kuanto_app/features/tags/provider/tags_provider.dart';
 import 'package:kuanto_app/features/transactions/models/transaction_models.dart';
 import 'package:kuanto_app/features/transactions/provider/transactions_provider.dart';
 import 'package:kuanto_app/features/transactions/services/transactions_export_service.dart';
+import 'package:kuanto_app/features/transactions/ui/widgets/card_group_tile.dart';
+import 'package:kuanto_app/features/transactions/ui/widgets/card_statement_sheet.dart';
 import 'package:kuanto_app/features/transactions/ui/widgets/transaction_tile.dart';
+import 'package:kuanto_app/features/transactions/utils/card_transaction_grouper.dart';
 
 class TransactionsPage extends ConsumerStatefulWidget {
   const TransactionsPage({
@@ -113,6 +116,7 @@ class _TransactionsPageState extends ConsumerState<TransactionsPage> {
         ref.watch(categoriesListProvider).valueOrNull ?? const <cat.Category>[];
     final creditCards =
         ref.watch(creditCardsProvider).valueOrNull ?? const <CreditCardItem>[];
+    final cardsById = {for (final c in creditCards) c.id: c};
     final allTags =
         ref.watch(allTagsProvider).valueOrNull ?? const <TagModel>[];
     final tagsById = {for (final tag in allTags) tag.id: tag};
@@ -177,24 +181,77 @@ class _TransactionsPageState extends ConsumerState<TransactionsPage> {
                         : 'Toque em + para adicionar o primeiro lançamento.',
                   );
                 }
+                final isSearching = _query.trim().isNotEmpty;
+                final entries = isSearching
+                    ? const <TransactionListEntry>[]
+                    : CardTransactionGrouper.group(filtered, cardsById: cardsById);
+                final itemCount = isSearching ? filtered.length : entries.length;
                 return ListView.separated(
-                  itemCount: filtered.length,
+                  itemCount: itemCount,
                   separatorBuilder: (_, __) => const Divider(height: 1),
                   itemBuilder: (context, index) {
-                    final transaction = filtered[index];
-                    return TransactionTile(
-                      transaction: transaction,
-                      tag: transaction.tagId == null
-                          ? null
-                          : tagsById[transaction.tagId],
-                      onTap: () => openTransactionOrReceipt(
-                        context,
-                        ref,
-                        transactionId: transaction.id,
-                        receiptId: transaction.receiptId,
-                      ),
-                      onDelete: () => _confirmDelete(context, ref, transaction),
-                    );
+                    if (isSearching) {
+                      final transaction = filtered[index];
+                      return TransactionTile(
+                        transaction: transaction,
+                        tag: transaction.tagId == null
+                            ? null
+                            : tagsById[transaction.tagId],
+                        onTap: () => openTransactionOrReceipt(
+                          context,
+                          ref,
+                          transactionId: transaction.id,
+                          receiptId: transaction.receiptId,
+                        ),
+                        onDelete: () =>
+                            _confirmDelete(context, ref, transaction),
+                      );
+                    }
+                    final entry = entries[index];
+                    return switch (entry) {
+                      SingleTransactionEntry(:final transaction) =>
+                        TransactionTile(
+                          transaction: transaction,
+                          tag: transaction.tagId == null
+                              ? null
+                              : tagsById[transaction.tagId],
+                          onTap: () => openTransactionOrReceipt(
+                            context,
+                            ref,
+                            transactionId: transaction.id,
+                            receiptId: transaction.receiptId,
+                          ),
+                          onDelete: () =>
+                              _confirmDelete(context, ref, transaction),
+                        ),
+                      CardGroupEntry() => CardGroupTile(
+                          entry: entry,
+                          onTap: () => showCardStatementSheet(
+                            context,
+                            initialEntry: entry,
+                            transactionsSelector: (sheetRef) => _filter(
+                              sheetRef.watch(transactionsListProvider)
+                                      .valueOrNull ??
+                                  const <Transaction>[],
+                            ),
+                            tagsById: tagsById,
+                            onTapTransaction: (tx) => openTransactionOrReceipt(
+                              context,
+                              ref,
+                              transactionId: tx.id,
+                              receiptId: tx.receiptId,
+                            ),
+                            onDeleteTransaction: (tx) =>
+                                _confirmDelete(context, ref, tx),
+                            onOpenCardDetail: entry.card == null
+                                ? null
+                                : () => context.push(
+                                      RouteNames.creditCardDetail,
+                                      extra: entry.card,
+                                    ),
+                          ),
+                        ),
+                    };
                   },
                 );
               },
