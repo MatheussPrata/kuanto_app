@@ -558,7 +558,6 @@ class _MainShellPageState extends ConsumerState<MainShellPage>
               backgroundColor: c.brandPrimary,
               foregroundColor: c.textOnBrand,
               elevation: 8,
-              shadowColor: c.brandPrimary.withAlpha(115),
               shape: const CircleBorder(),
               onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
