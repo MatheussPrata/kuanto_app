@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kuanto_app/core/design_system/design_system.dart';
@@ -10,6 +11,11 @@ void main() {
   testWidgets('login limpo: Kuanto, entrar, sem convidado nem continuar', (
     tester,
   ) async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+      const MethodChannel('plugins.it_nomads.com/flutter_secure_storage'),
+      (call) async => null,
+    );
     await tester.pumpWidget(
       ProviderScope(
         child: MaterialApp(
@@ -18,7 +24,7 @@ void main() {
         ),
       ),
     );
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.text('Kuanto'), findsOneWidget);
     expect(find.text('Entrar'), findsOneWidget);
     expect(find.textContaining('Continuar como'), findsNothing);

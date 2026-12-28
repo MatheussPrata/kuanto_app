@@ -45,7 +45,7 @@ class KuantoColorTokens {
   static const Color brandBlue = Color(0xFF38BDF8);
 
   /// Azul oficial no Light Mode (contraste AA com texto branco).
-  static const Color brandBlueLight = Color(0xFF0284C7);
+  static const Color brandBlueLight = Color(0xFF0369A1);
 
   /// Cor legada v2 Mint (mapeada para o Mint oficial 3.0).
   static const Color legacyMint = Color(0xFF2EC4B6);

@@ -10,7 +10,10 @@ void main() {
   group('ThemeModeNotifier', () {
     test('carrega valor persistido e salva alterações no SharedPreferences',
         () async {
-      SharedPreferences.setMockInitialValues({'theme_mode': 'dark'});
+      SharedPreferences.setMockInitialValues({
+        'theme_mode': 'dark',
+        'kuanto_nova_cara_mode_v1': true,
+      });
       final notifier = ThemeModeNotifier();
 
       // Aguarda leitura assíncrona inicial.
@@ -28,11 +31,11 @@ void main() {
       expect(prefs.getString('theme_mode'), 'system');
     });
 
-    test('usa ThemeMode.system quando não há preferência salva', () async {
+    test('nova cara: usa ThemeMode.dark sem preferência salva', () async {
       SharedPreferences.setMockInitialValues({});
       final notifier = ThemeModeNotifier();
       await Future<void>.delayed(const Duration(milliseconds: 20));
-      expect(notifier.state, ThemeMode.system);
+      expect(notifier.state, ThemeMode.dark);
     });
   });
 }
