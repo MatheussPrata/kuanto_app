@@ -16,8 +16,11 @@ import 'package:kuanto_app/core/sync/sync_provider.dart';
 import 'package:kuanto_app/features/capture_notifications/models/captured_transaction_model.dart';
 import 'package:kuanto_app/features/capture_notifications/provider/captured_transactions_provider.dart';
 import 'package:kuanto_app/features/capture_notifications/services/share_capture_channel_service.dart';
-import 'package:kuanto_app/features/credit_cards/ui/pages/credit_cards_page.dart';
-import 'package:kuanto_app/features/dashboard/ui/pages/dashboard_page.dart';
+import 'package:kuanto_app/features/novo/ui/casal_novo_page.dart';
+import 'package:kuanto_app/features/novo/ui/extrato_novo_page.dart';
+import 'package:kuanto_app/features/novo/ui/home_novo_page.dart';
+import 'package:kuanto_app/features/novo/ui/mais_novo_page.dart';
+import 'package:kuanto_app/features/novo/ui/quick_entry_novo_page.dart';
 import 'package:kuanto_app/features/home_widgets/models/home_widget_models.dart';
 import 'package:kuanto_app/features/home_widgets/services/home_widget_service.dart';
 import 'package:kuanto_app/features/imports/services/pdf_statement_parser_service.dart';
@@ -25,10 +28,7 @@ import 'package:kuanto_app/features/navigation/provider/navigation_provider.dart
 import 'package:kuanto_app/features/planning/models/planning_models.dart';
 import 'package:kuanto_app/features/planning/provider/planning_provider.dart';
 import 'package:kuanto_app/features/planning/repository/planning_repository.dart';
-import 'package:kuanto_app/features/planning/ui/pages/planning_page.dart';
-import 'package:kuanto_app/features/quick_entry/ui/widgets/quick_action_sheet.dart';
 import 'package:kuanto_app/features/recurring/services/recurring_generator_service.dart';
-import 'package:kuanto_app/features/reports/ui/pages/reports_page.dart';
 import 'package:kuanto_app/features/sharing/provider/sharing_provider.dart';
 import 'package:kuanto_app/features/transactions/provider/transactions_provider.dart';
 import 'package:kuanto_app/features/transactions/services/transaction_reminder_service.dart';
@@ -43,10 +43,10 @@ class MainShellPage extends ConsumerStatefulWidget {
   const MainShellPage({super.key});
 
   static const List<Widget> _pages = [
-    DashboardPage(),
-    CreditCardsPage(),
-    PlanningPage(),
-    ReportsPage(),
+    HomeNovoPage(),
+    ExtratoNovoPage(),
+    CasalNovoPage(),
+    MaisNovoPage(),
   ];
 
   @override
@@ -98,8 +98,9 @@ class _MainShellPageState extends ConsumerState<MainShellPage>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _widgetActionSub =
-        HomeWidgetService.instance.actions.listen(_handleWidgetAction);
+    _widgetActionSub = HomeWidgetService.instance.actions.listen(
+      _handleWidgetAction,
+    );
     _listenSharedContent();
     _listenConnectivity();
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -133,7 +134,8 @@ class _MainShellPageState extends ConsumerState<MainShellPage>
     if (!mounted) return;
     if (state == AppLifecycleState.resumed) {
       final now = DateTime.now();
-      final shouldPull = _lastResumePull == null ||
+      final shouldPull =
+          _lastResumePull == null ||
           now.difference(_lastResumePull!) >= const Duration(seconds: 3);
       if (shouldPull) {
         _lastResumePull = now;
@@ -162,10 +164,10 @@ class _MainShellPageState extends ConsumerState<MainShellPage>
 
   void _listenConnectivity() {
     try {
-      _connectivitySub =
-          Connectivity().onConnectivityChanged.listen((results) {
+      _connectivitySub = Connectivity().onConnectivityChanged.listen((results) {
         if (!mounted) return;
-        final isOffline = results.isEmpty ||
+        final isOffline =
+            results.isEmpty ||
             results.every((r) => r == ConnectivityResult.none);
         if (isOffline) {
           _wasOffline = true;
@@ -239,12 +241,15 @@ class _MainShellPageState extends ConsumerState<MainShellPage>
         });
       case 'reports':
         if (action.period != null) {
-          ref.read(reportPeriodProvider.notifier).state =
-              action.period!.toReportPeriod();
+          ref.read(reportPeriodProvider.notifier).state = action.period!
+              .toReportPeriod();
           if (action.period == HomeWidgetPeriod.month) {
             final now = DateTime.now();
-            ref.read(selectedMonthProvider.notifier).state =
-                DateTime(now.year, now.month, 1);
+            ref.read(selectedMonthProvider.notifier).state = DateTime(
+              now.year,
+              now.month,
+              1,
+            );
           }
         }
         ref.read(bottomNavIndexProvider.notifier).state = AppTab.reports;
@@ -274,16 +279,16 @@ class _MainShellPageState extends ConsumerState<MainShellPage>
       totalGenerated += genBeforeSync.generatedCount;
       if (!mounted) return;
 
-      await TransactionReminderService.instance
-          .syncAllFromDatabase(db.AppDatabase());
+      await TransactionReminderService.instance.syncAllFromDatabase(
+        db.AppDatabase(),
+      );
 
       if (mounted) {
         final now = DateTime.now();
         for (final scope in BudgetScope.values) {
-          ref.read(planningRepositoryProvider).checkAndCreateAlertsInBackground(
-                month: now,
-                scope: scope,
-              );
+          ref
+              .read(planningRepositoryProvider)
+              .checkAndCreateAlertsInBackground(month: now, scope: scope);
         }
       }
     } catch (_) {}
@@ -300,10 +305,9 @@ class _MainShellPageState extends ConsumerState<MainShellPage>
         invalidateSyncedData(ref);
         final now = DateTime.now();
         for (final scope in BudgetScope.values) {
-          ref.read(planningRepositoryProvider).checkAndCreateAlertsInBackground(
-                month: now,
-                scope: scope,
-              );
+          ref
+              .read(planningRepositoryProvider)
+              .checkAndCreateAlertsInBackground(month: now, scope: scope);
         }
       }
       if (mounted) {
@@ -319,8 +323,9 @@ class _MainShellPageState extends ConsumerState<MainShellPage>
       await runSharingSync(ref);
       if (mounted) {
         unawaited(
-          TransactionReminderService.instance
-              .syncAllFromDatabase(db.AppDatabase()),
+          TransactionReminderService.instance.syncAllFromDatabase(
+            db.AppDatabase(),
+          ),
         );
       }
     } catch (_) {
@@ -359,7 +364,8 @@ class _MainShellPageState extends ConsumerState<MainShellPage>
   Future<void> _handleSharedContentAsync(SharedContentPayload payload) async {
     if (!mounted) return;
     final filePath = payload.filePath;
-    final isPdf = payload.mimeType == 'application/pdf' ||
+    final isPdf =
+        payload.mimeType == 'application/pdf' ||
         (payload.fileName?.toLowerCase().endsWith('.pdf') ?? false) ||
         (filePath?.toLowerCase().endsWith('.pdf') ?? false);
 
@@ -372,17 +378,16 @@ class _MainShellPageState extends ConsumerState<MainShellPage>
               ? payload.fileName!
               : filePath.split('/').last;
           final extractedText = PdfStatementParserService.extractText(bytes);
-          final parsedStatement =
-              PdfStatementParserService.parseText(extractedText, fileName);
+          final parsedStatement = PdfStatementParserService.parseText(
+            extractedText,
+            fileName,
+          );
 
           if (parsedStatement.transactions.isNotEmpty && mounted) {
             unawaited(
               context.push(
                 RouteNames.imports,
-                extra: {
-                  'filePath': filePath,
-                  'fileName': fileName,
-                },
+                extra: {'filePath': filePath, 'fileName': fileName},
               ),
             );
             return;
@@ -438,11 +443,7 @@ class _MainShellPageState extends ConsumerState<MainShellPage>
     if (capture.amount > 0) {
       context.push(RouteNames.captureReview);
       messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            'Comprovante recebido: ${capture.description}',
-          ),
-        ),
+        SnackBar(content: Text('Comprovante recebido: ${capture.description}')),
       );
     } else {
       // Imagem/PDF sem valor detectável: abre formulário para completar.
@@ -503,7 +504,11 @@ class _MainShellPageState extends ConsumerState<MainShellPage>
               foregroundColor: c.textOnBrand,
               elevation: 4,
               shape: const CircleBorder(),
-              onPressed: () => showQuickActionSheet(context),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const QuickEntryNovoPage(),
+                ),
+              ),
               child: const Icon(Icons.add_rounded, size: 28),
             ),
           ),
@@ -532,27 +537,27 @@ class _MainShellPageState extends ConsumerState<MainShellPage>
                   onTap: () => selectTab(AppTab.home),
                 ),
                 _ShellNavItem(
-                  icon: Icons.credit_card_outlined,
-                  selectedIcon: Icons.credit_card_rounded,
-                  label: 'Cartões',
-                  selected: selectedIndex == AppTab.cards,
-                  onTap: () => selectTab(AppTab.cards),
+                  icon: Icons.receipt_long_outlined,
+                  selectedIcon: Icons.receipt_long_rounded,
+                  label: 'Extrato',
+                  selected: selectedIndex == AppTab.extrato,
+                  onTap: () => selectTab(AppTab.extrato),
                 ),
                 const SizedBox(width: 52),
                 _ShellNavItem(
-                  icon: Icons.savings_outlined,
-                  selectedIcon: Icons.savings_rounded,
-                  label: 'Planos',
-                  badgeCount: unreadAlerts,
-                  selected: selectedIndex == AppTab.planning,
-                  onTap: () => selectTab(AppTab.planning),
+                  icon: Icons.favorite_border_rounded,
+                  selectedIcon: Icons.favorite_rounded,
+                  label: 'Casal',
+                  selected: selectedIndex == AppTab.casal,
+                  onTap: () => selectTab(AppTab.casal),
                 ),
                 _ShellNavItem(
-                  icon: Icons.bar_chart_outlined,
-                  selectedIcon: Icons.bar_chart_rounded,
-                  label: 'Relatórios',
-                  selected: selectedIndex == AppTab.reports,
-                  onTap: () => selectTab(AppTab.reports),
+                  icon: Icons.grid_view_outlined,
+                  selectedIcon: Icons.grid_view_rounded,
+                  label: 'Mais',
+                  badgeCount: unreadAlerts,
+                  selected: selectedIndex == AppTab.more,
+                  onTap: () => selectTab(AppTab.more),
                 ),
               ],
             ),

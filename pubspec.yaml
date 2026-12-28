@@ -1,7 +1,7 @@
 name: kuanto_app
-description: "Kuanto - Personal finance manager"
+description: "Kuanto Novo - financas do casal, estilo banco (2o app, ao lado do Kuanto antigo)"
 publish_to: 'none'
-version: 2.0.0+1
+version: 1.0.0+1
 
 environment:
   sdk: '>=3.4.0 <4.0.0'

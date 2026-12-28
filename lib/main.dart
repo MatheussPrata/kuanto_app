@@ -40,7 +40,7 @@ class KuantoApp extends ConsumerWidget {
     final themeColor = ref.watch(themeColorProvider);
 
     return MaterialApp.router(
-      title: 'Kuanto',
+      title: 'Kuanto Novo',
       debugShowCheckedModeBanner: false,
       theme: buildLightTheme(themeColor),
       darkTheme: buildDarkTheme(themeColor),

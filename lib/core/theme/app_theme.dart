@@ -66,7 +66,7 @@ const List<Color> kThemeSeedColors = [
 
 /// Persists the chosen accent color for the app theme.
 class ThemeColorNotifier extends StateNotifier<Color> {
-  ThemeColorNotifier() : super(KuantoColorTokens.defaultLightMint) {
+  ThemeColorNotifier() : super(const Color(0xFF2563EB)) // Azul banco (Kuanto Novo) {
     _load();
   }
 

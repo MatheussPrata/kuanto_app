@@ -1,3 +1,22 @@
+# Kuanto Novo (segundo app, para teste)
+
+Nova cara azul estilo app de banco do Kuanto, como **segundo app**
+(`com.kuanto.novo`) ao lado do antigo (`com.kuanto.gastos`), com o mesmo
+login e o mesmo backend/motor. Se o Matheus gostar no teste real, esta cara
+vira atualização oficial depois, com aprovação dele; se não gostar, o antigo
+segue oficial. Contrato com a Fase 1 do backend e caminho para virar oficial:
+`docs/kuanto-novo-contrato-fase1.md`.
+
+Abas: Início, Extrato, + (lançamento rápido), Casal e Mais (contas, cartões,
+contas fixas/agenda, orçamentos, relatórios, dívidas, patrimônio, metas,
+cofres, configurações e funcionalidades).
+
+APK só via GitHub Actions (`.github/workflows/flutter_ci.yml`). Sem os
+secrets de assinatura neste repo, o APK sai com assinatura debug e instala
+ao lado do antigo; com `KEYSTORE_BASE64` configurado, sai assinado.
+
+---
+
 # Kuanto
 
 Aplicativo Flutter offline-first de finanças pessoais e do casal, integrado à API REST do `kuanto-backend` (Dart Shelf + PostgreSQL).

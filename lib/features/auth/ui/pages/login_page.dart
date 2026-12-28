@@ -85,7 +85,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    'Kuanto',
+                    'Kuanto Novo',
                     textAlign: TextAlign.center,
                     style: context.kuanto.typography.h1.copyWith(
                       fontWeight: FontWeight.w700,

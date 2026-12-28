@@ -8,6 +8,7 @@ import 'package:kuanto_app/features/credit_cards/provider/credit_cards_provider.
 import 'package:kuanto_app/features/goals/provider/goals_provider.dart';
 import 'package:kuanto_app/features/home_widgets/services/home_widget_service.dart';
 import 'package:kuanto_app/features/insights/provider/insights_provider.dart';
+import 'package:kuanto_app/features/novo/data/novo_repository.dart';
 import 'package:kuanto_app/features/insights/provider/monthly_wrapped_provider.dart';
 import 'package:kuanto_app/features/planning/provider/planning_provider.dart';
 import 'package:kuanto_app/features/recurring/provider/recurring_provider.dart';
@@ -234,6 +235,7 @@ void invalidateTransactionMutation(WidgetRef ref) {
 
 void invalidateSyncedData(WidgetRef ref) {
   ref
+    ..invalidate(novoDataProvider)
     ..invalidate(categoriesListProvider)
     ..invalidate(recurringListProvider)
     ..invalidate(goalsProvider)

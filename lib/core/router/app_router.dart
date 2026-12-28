@@ -19,6 +19,12 @@ import 'package:kuanto_app/features/goals/ui/pages/goals_page.dart';
 import 'package:kuanto_app/features/home_widgets/ui/pages/widgets_settings_page.dart';
 import 'package:kuanto_app/features/insights/ui/pages/monthly_wrapped_page.dart';
 import 'package:kuanto_app/features/navigation/ui/pages/main_shell_page.dart';
+import 'package:kuanto_app/features/novo/ui/accounts_debts_patrimonio_page.dart';
+import 'package:kuanto_app/features/novo/ui/fixed_bills_novo_page.dart';
+import 'package:kuanto_app/features/novo/ui/mais_novo_page.dart';
+import 'package:kuanto_app/features/novo/ui/quick_entry_novo_page.dart';
+import 'package:kuanto_app/features/novo/ui/reports_novo_page.dart';
+import 'package:kuanto_app/features/planning/ui/pages/planning_page.dart';
 import 'package:kuanto_app/features/planning/models/planning_models.dart';
 import 'package:kuanto_app/features/planning/ui/pages/budget_setup_page.dart';
 import 'package:kuanto_app/features/planning/ui/pages/planning_alerts_page.dart';
@@ -73,6 +79,16 @@ class RouteNames {
   static const String creditCardDetail = '/credit-cards/detail';
   static const String budgetSetup = '/planning/budget-setup';
   static const String planningAlerts = '/planning/alerts';
+  // Kuanto Novo
+  static const String novoQuickEntry = '/novo/lancar';
+  static const String novoAccounts = '/novo/contas';
+  static const String novoDebts = '/novo/dividas';
+  static const String novoPatrimonio = '/novo/patrimonio';
+  static const String novoFixedBills = '/novo/contas-fixas';
+  static const String novoBudgets = '/novo/orcamentos';
+  static const String novoReports = '/novo/relatorios';
+  static const String novoSettings = '/novo/configuracoes';
+  static const String novoFeatures = '/novo/funcionalidades';
 }
 
 CustomTransitionPage<T> _kuantoPage<T>(GoRouterState state, Widget child) {
@@ -82,7 +98,10 @@ CustomTransitionPage<T> _kuantoPage<T>(GoRouterState state, Widget child) {
     transitionDuration: const Duration(milliseconds: 200),
     reverseTransitionDuration: const Duration(milliseconds: 180),
     transitionsBuilder: (context, animation, secondaryAnimation, child) {
-      final curved = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic);
+      final curved = CurvedAnimation(
+        parent: animation,
+        curve: Curves.easeOutCubic,
+      );
       return FadeTransition(
         opacity: curved,
         child: SlideTransition(
@@ -105,7 +124,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     initialLocation: RouteNames.dashboard,
     redirect: (context, state) {
       final isLoggedIn = authState.isAuthenticated;
-      final isAuthRoute = state.matchedLocation == RouteNames.login ||
+      final isAuthRoute =
+          state.matchedLocation == RouteNames.login ||
           state.matchedLocation == RouteNames.register ||
           state.matchedLocation == RouteNames.forgotPassword ||
           state.matchedLocation == RouteNames.resetPassword;
@@ -330,6 +350,51 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           final plan = state.extra as BudgetPlan;
           return _kuantoPage(state, BudgetSetupPage(plan: plan));
         },
+      ),
+      GoRoute(
+        path: RouteNames.novoQuickEntry,
+        pageBuilder: (context, state) =>
+            _kuantoPage(state, const QuickEntryNovoPage()),
+      ),
+      GoRoute(
+        path: RouteNames.novoAccounts,
+        pageBuilder: (context, state) =>
+            _kuantoPage(state, const AccountsNovoPage()),
+      ),
+      GoRoute(
+        path: RouteNames.novoDebts,
+        pageBuilder: (context, state) =>
+            _kuantoPage(state, const DebtsNovoPage()),
+      ),
+      GoRoute(
+        path: RouteNames.novoPatrimonio,
+        pageBuilder: (context, state) =>
+            _kuantoPage(state, const PatrimonioNovoPage()),
+      ),
+      GoRoute(
+        path: RouteNames.novoFixedBills,
+        pageBuilder: (context, state) =>
+            _kuantoPage(state, const FixedBillsNovoPage()),
+      ),
+      GoRoute(
+        path: RouteNames.novoBudgets,
+        pageBuilder: (context, state) =>
+            _kuantoPage(state, const PlanningPage()),
+      ),
+      GoRoute(
+        path: RouteNames.novoReports,
+        pageBuilder: (context, state) =>
+            _kuantoPage(state, const ReportsNovoPage()),
+      ),
+      GoRoute(
+        path: RouteNames.novoSettings,
+        pageBuilder: (context, state) =>
+            _kuantoPage(state, const SettingsNovoPage()),
+      ),
+      GoRoute(
+        path: RouteNames.novoFeatures,
+        pageBuilder: (context, state) =>
+            _kuantoPage(state, const FeaturesNovoPage()),
       ),
       GoRoute(
         path: RouteNames.planningAlerts,
