@@ -59,19 +59,30 @@ class NovoSectionTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final k = context.kuanto;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
+      padding: const EdgeInsets.fromLTRB(24, 24, 24, 10),
       child: Row(
         children: [
           Expanded(
             child: Text(
               title,
-              style: Theme.of(context).textTheme.titleMedium
-                  ?.copyWith(fontWeight: FontWeight.w700),
+              style: k.typography.h3.copyWith(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
           if (actionLabel != null && onAction != null)
-            TextButton(onPressed: onAction, child: Text(actionLabel!)),
+            TextButton(
+              onPressed: onAction,
+              style: TextButton.styleFrom(
+                padding: EdgeInsets.zero,
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              child: Text(actionLabel!),
+            ),
         ],
       ),
     );
@@ -96,30 +107,61 @@ class NovoEmpty extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.kuanto.colors;
+    final k = context.kuanto;
+    final c = k.colors;
     return Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 40, color: c.textTertiary),
-          const SizedBox(height: 12),
-          Text(
-            title,
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            subtitle,
-            textAlign: TextAlign.center,
-            style: TextStyle(color: c.textSecondary),
-          ),
-          if (actionLabel != null && onAction != null) ...[
-            const SizedBox(height: 12),
-            FilledButton(onPressed: onAction, child: Text(actionLabel!)),
+      padding: const EdgeInsets.fromLTRB(24, 4, 24, 8),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.fromLTRB(20, 22, 20, 22),
+        decoration: BoxDecoration(
+          color: c.surface1,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: c.borderSubtle.withAlpha(140)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 52,
+              height: 52,
+              decoration: BoxDecoration(
+                color: c.surface2,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Icon(icon, size: 26, color: c.brandPrimary),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: k.typography.h3.copyWith(
+                fontSize: 15.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 5),
+            Text(
+              subtitle,
+              textAlign: TextAlign.center,
+              style: k.typography.bodyMd.copyWith(color: c.textSecondary),
+            ),
+            if (actionLabel != null && onAction != null) ...[
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: onAction,
+                style: FilledButton.styleFrom(
+                  backgroundColor: c.brandPrimary,
+                  foregroundColor: c.textOnBrand,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                child: Text(actionLabel!),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -279,6 +321,69 @@ class AccountSelector extends StatelessWidget {
           DropdownMenuItem<String?>(value: a.id, child: Text(a.name)),
       ],
       onChanged: onChanged,
+    );
+  }
+}
+
+/// Caixa de icone arredondada das linhas (padrao do desenho aprovado).
+class NovoIconBox extends StatelessWidget {
+  const NovoIconBox({
+    super.key,
+    required this.icon,
+    this.color,
+    this.background,
+    this.size = 44,
+  });
+
+  final IconData icon;
+  final Color? color;
+  final Color? background;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.kuanto.colors;
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: background ?? c.surface2,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Icon(icon, size: size * 0.5, color: color ?? c.brandPrimary),
+    );
+  }
+}
+
+/// Avatar com inicial (perfis do casal / cabecalho).
+class NovoAvatar extends StatelessWidget {
+  const NovoAvatar({
+    super.key,
+    required this.name,
+    required this.color,
+    this.size = 46,
+  });
+
+  final String name;
+  final Color color;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final initial = name.trim().isEmpty ? '?' : name.trim()[0].toUpperCase();
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+      child: Text(
+        initial,
+        style: TextStyle(
+          color: Colors.white,
+          fontSize: size * 0.38,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
     );
   }
 }

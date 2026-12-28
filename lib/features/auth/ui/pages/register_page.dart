@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kuanto_app/core/design_system/design_system.dart';
@@ -68,14 +69,16 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   // Logo/Title
-                  Icon(
-                    Icons.account_balance_wallet_rounded,
-                    size: 80,
-                    color: context.kuanto.colors.brandPrimary,
+                  Center(
+                    child: SvgPicture.asset(
+                      'assets/images/kuanto_logo.svg',
+                      width: 88,
+                      height: 88,
+                    ),
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    'Gastos',
+                    'Kuanto',
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.headlineLarge?.copyWith(
                       fontWeight: FontWeight.bold,

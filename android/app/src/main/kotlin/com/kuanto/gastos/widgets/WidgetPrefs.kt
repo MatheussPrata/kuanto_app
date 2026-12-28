@@ -22,8 +22,8 @@ object WidgetPrefs {
     private const val KEY_CHART_TYPE_PREFIX = "chart_type_"
     private const val KEY_CHART_PERIOD_PREFIX = "chart_period_"
 
-    const val ACTION_WIDGET_LAUNCH = "com.kuanto.novo.ACTION_WIDGET_LAUNCH"
-    const val ACTION_TOGGLE_PRIVACY = "com.kuanto.novo.ACTION_TOGGLE_WIDGET_PRIVACY"
+    const val ACTION_WIDGET_LAUNCH = "com.kuanto.gastos.ACTION_WIDGET_LAUNCH"
+    const val ACTION_TOGGLE_PRIVACY = "com.kuanto.gastos.ACTION_TOGGLE_WIDGET_PRIVACY"
 
     const val EXTRA_ROUTE = "widget_route"
     const val EXTRA_CHART_TYPE = "widget_chart_type"

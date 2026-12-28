@@ -9,7 +9,7 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.kuanto.novo"
+        applicationId = "com.kuanto.gastos"
         minSdk = 21
         targetSdk = 35
         versionCode = flutter.versionCode

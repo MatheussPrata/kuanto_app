@@ -85,7 +85,7 @@ class _FixedBillsNovoPageState extends ConsumerState<FixedBillsNovoPage> {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.only(bottom: 96),
+        padding: const EdgeInsets.only(bottom: 32),
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
@@ -161,9 +161,11 @@ class _FixedBillsNovoPageState extends ConsumerState<FixedBillsNovoPage> {
           ),
           const NovoSectionTitle('Vencimentos do mês'),
           if (agenda.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16),
-              child: Text('Nenhum vencimento neste mês.'),
+            const NovoEmpty(
+              icon: Icons.event_available_outlined,
+              title: 'Nenhum vencimento neste mês',
+              subtitle: 'Quando houver conta fixa, fatura ou parcela, '
+                  'ela aparece aqui.',
             )
           else
             for (final item in agenda)

@@ -1,4 +1,4 @@
-/// Modelos da camada nova do Kuanto Novo (Fase 2).
+/// Modelos da camada nova do Kuanto (Fase 2).
 ///
 /// Contas, transferências, dívidas, investimentos, acertos do casal e extras
 /// de lançamento (conta/quem pagou/divisão) ainda não têm tabela própria no

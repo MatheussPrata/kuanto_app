@@ -41,6 +41,12 @@ class KuantoColorTokens {
   /// Cor oficial Mint no Dark Mode.
   static const Color defaultDarkMint = Color(0xFF2DD4BF);
 
+  /// Azul oficial da nova cara (accent do protótipo aprovado).
+  static const Color brandBlue = Color(0xFF38BDF8);
+
+  /// Azul oficial no Light Mode (contraste AA com texto branco).
+  static const Color brandBlueLight = Color(0xFF0284C7);
+
   /// Cor legada v2 Mint (mapeada para o Mint oficial 3.0).
   static const Color legacyMint = Color(0xFF2EC4B6);
 
@@ -50,6 +56,9 @@ class KuantoColorTokens {
     return color.value == defaultLightMint.value ||
         color.value == defaultDarkMint.value ||
         color.value == legacyMint.value ||
+        color.value == brandBlue.value ||
+        color.value == brandBlueLight.value ||
+        color.value == 0xFF2563EB ||
         color.value == 0xFF0E9F8E;
   }
 
@@ -62,15 +71,15 @@ class KuantoColorTokens {
       surface3: Color(0xFFE2E8F0),
       borderSubtle: Color(0xFFE2E8F0),
       borderStrong: Color(0xFFCBD5E1),
-      borderBrand: defaultLightMint,
+      borderBrand: brandBlueLight,
       textPrimary: Color(0xFF0F172A),
       textSecondary: Color(0xFF475569),
-      textTertiary: Color(0xFF64748B),
+      textTertiary: Color(0xFF6B7FA6),
       textOnBrand: Color(0xFFFFFFFF),
-      brandPrimary: defaultLightMint,
-      brandPrimaryContainer: Color(0xFFE0F7F1),
-      brandPrimaryOnContainer: Color(0xFF0B5C52),
-      deepNavy: Color(0xFF0B1A2B),
+      brandPrimary: brandBlueLight,
+      brandPrimaryContainer: Color(0xFFE0F2FE),
+      brandPrimaryOnContainer: Color(0xFF075985),
+      deepNavy: Color(0xFF060D1A),
       income: Color(0xFF15803D),
       incomeContainer: Color(0xFFDCFCE7),
       expense: Color(0xFFDC2626),
@@ -102,23 +111,23 @@ class KuantoColorTokens {
   /// Constrói a paleta Dark Mode Deep Slate (opcionalmente sobrescrevendo apenas o accent).
   factory KuantoColorTokens.dark({Color? accent}) {
     const base = KuantoColorTokens(
-      background: Color(0xFF0A1220),
-      surface1: Color(0xFF111928),
-      surface2: Color(0xFF172238),
-      surface3: Color(0xFF1E2A40),
-      borderSubtle: Color(0xFF23314A),
-      borderStrong: Color(0xFF33425E),
-      borderBrand: defaultDarkMint,
-      textPrimary: Color(0xFFF1F5F9),
-      textSecondary: Color(0xFF94A3B8),
-      textTertiary: Color(0xFF64748B),
-      textOnBrand: Color(0xFF0B1A2B),
-      brandPrimary: defaultDarkMint,
-      brandPrimaryContainer: Color(0xFF0E2B27),
-      brandPrimaryOnContainer: Color(0xFF99F6E4),
-      deepNavy: Color(0xFF1E2A40),
-      income: Color(0xFF34D399),
-      incomeContainer: Color(0xFF064E3B),
+      background: Color(0xFF060D1A),
+      surface1: Color(0xFF0C1729),
+      surface2: Color(0xFF122036),
+      surface3: Color(0xFF182A47),
+      borderSubtle: Color(0xFF1C2E4A),
+      borderStrong: Color(0xFF2A4066),
+      borderBrand: brandBlue,
+      textPrimary: Color(0xFFEFF6FF),
+      textSecondary: Color(0xFF94ABC8),
+      textTertiary: Color(0xFF6B7FA6),
+      textOnBrand: Color(0xFF04263B),
+      brandPrimary: brandBlue,
+      brandPrimaryContainer: Color(0xFF0C2E47),
+      brandPrimaryOnContainer: Color(0xFF7DD3FC),
+      deepNavy: Color(0xFF060D1A),
+      income: Color(0xFF38BDF8),
+      incomeContainer: Color(0xFF0C2E47),
       expense: Color(0xFFF87171),
       expenseContainer: Color(0xFF450A0A),
       warning: Color(0xFFFBBF24),
@@ -126,7 +135,7 @@ class KuantoColorTokens {
       info: Color(0xFF38BDF8),
       infoContainer: Color(0xFF0C4A6E),
       coupleAccent: Color(0xFFA78BFA),
-      coupleContainer: Color(0xFF2E1065),
+      coupleContainer: Color(0xFF241A47),
       categoryColors: [
         Color(0xFFFB7185), // Alimentação
         Color(0xFF38BDF8), // Transporte

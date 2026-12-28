@@ -1,4 +1,4 @@
-/// Calculadoras puras do Kuanto Novo: saldo de conta, acerto do casal,
+/// Calculadoras puras do Kuanto: saldo de conta, acerto do casal,
 /// compromisso de dívidas, patrimônio e filtro do extrato.
 ///
 /// Um lugar só para a regra financeira — Início, Extrato, Casal e Mais

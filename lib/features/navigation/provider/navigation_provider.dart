@@ -3,7 +3,7 @@ import "package:flutter_riverpod/flutter_riverpod.dart";
 /// Index of the tab currently selected in the main bottom navigation bar.
 final bottomNavIndexProvider = StateProvider<int>((ref) => AppTab.home);
 
-/// Abas do Kuanto Novo (estilo banco): Início, Extrato, Casal e Mais.
+/// Abas do Kuanto (estilo banco): Início, Extrato, Casal e Mais.
 /// O botão + central abre o lançamento rápido e não é uma aba.
 abstract final class AppTab {
   static const int home = 0;

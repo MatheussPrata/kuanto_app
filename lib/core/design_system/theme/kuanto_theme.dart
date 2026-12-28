@@ -164,7 +164,11 @@ abstract final class KuantoThemeData {
         backgroundColor: c.background,
         foregroundColor: c.textPrimary,
         surfaceTintColor: Colors.transparent,
-        titleTextStyle: t.h3.copyWith(color: c.textPrimary),
+        titleTextStyle: t.h2.copyWith(
+          color: c.textPrimary,
+          fontSize: 24,
+          fontWeight: FontWeight.w800,
+        ),
       ),
       cardTheme: CardTheme(
         elevation: 0,
@@ -177,12 +181,60 @@ abstract final class KuantoThemeData {
         margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       ),
       chipTheme: ChipThemeData(
-        backgroundColor: c.surface2,
-        selectedColor: c.brandPrimaryContainer,
+        backgroundColor: c.surface1,
+        selectedColor: c.brandPrimary,
+        checkmarkColor: c.textOnBrand,
         side: BorderSide(color: c.borderSubtle),
-        shape: RoundedRectangleBorder(borderRadius: r.mdBorder),
-        labelStyle: t.labelMd.copyWith(color: c.textPrimary),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(999),
+        ),
+        labelStyle: t.labelMd.copyWith(
+          color: c.textSecondary,
+          fontSize: 12.5,
+          fontWeight: FontWeight.w600,
+        ),
+        secondaryLabelStyle: t.labelMd.copyWith(
+          color: c.textOnBrand,
+          fontSize: 12.5,
+          fontWeight: FontWeight.w700,
+        ),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: ButtonStyle(
+          backgroundColor: WidgetStateProperty.resolveWith((states) {
+            return states.contains(WidgetState.selected)
+                ? c.brandPrimary
+                : c.surface1;
+          }),
+          foregroundColor: WidgetStateProperty.resolveWith((states) {
+            return states.contains(WidgetState.selected)
+                ? c.textOnBrand
+                : c.textSecondary;
+          }),
+          side: WidgetStatePropertyAll(BorderSide(color: c.borderSubtle)),
+          shape: WidgetStatePropertyAll(
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          ),
+          textStyle: WidgetStatePropertyAll(
+            t.labelLg.copyWith(fontWeight: FontWeight.w700),
+          ),
+        ),
+      ),
+      searchBarTheme: SearchBarThemeData(
+        backgroundColor: WidgetStatePropertyAll(c.surface1),
+        surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+        elevation: const WidgetStatePropertyAll(0),
+        side: WidgetStatePropertyAll(BorderSide(color: c.borderSubtle)),
+        shape: WidgetStatePropertyAll(
+          RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        ),
+        hintStyle: WidgetStatePropertyAll(
+          t.bodyMd.copyWith(color: c.textTertiary),
+        ),
+        textStyle: WidgetStatePropertyAll(
+          t.bodyMd.copyWith(color: c.textPrimary),
+        ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
@@ -303,7 +355,11 @@ abstract final class KuantoThemeData {
           borderRadius: r.xlBorder,
           side: BorderSide(color: c.borderSubtle),
         ),
-        titleTextStyle: t.h3.copyWith(color: c.textPrimary),
+        titleTextStyle: t.h2.copyWith(
+          color: c.textPrimary,
+          fontSize: 24,
+          fontWeight: FontWeight.w800,
+        ),
         contentTextStyle: t.bodyMd.copyWith(color: c.textSecondary),
       ),
       bottomSheetTheme: BottomSheetThemeData(

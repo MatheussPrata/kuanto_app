@@ -1,5 +1,11 @@
 # Kuanto Novo — contrato com a Fase 1 (backend) e caminho para virar oficial
 
+> **Atualização 28/12/2026 16:49 (decisão do Matheus):** a nova cara vira
+> atualização do mesmo Kuanto — `applicationId com.kuanto.gastos`, nome
+> "Kuanto", mesma assinatura, `versionCode` maior, dados e login
+> preservados. `com.kuanto.novo` sai de cena como caminho de entrega.
+> O payload da Fase 1 segue desligado até o deploy futuro do backend.
+
 Data: 28/12/2026. App novo = segundo app (`com.kuanto.novo`, nome provisório
 "Kuanto Novo") ao lado do antigo (`com.kuanto.gastos`), mesmo login, mesmo
 backend/motor. **Nada aqui substitui o app antigo nesta execução.**

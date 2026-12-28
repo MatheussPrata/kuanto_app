@@ -57,7 +57,7 @@ class KuantoToggleGroup extends StatelessWidget {
           Expanded(
             child: _ToggleItem(
               label: coupleLabel,
-              icon: Icons.favorite_outline_rounded,
+              icon: Icons.people_outline_rounded,
               selected: value == KuantoScopeMode.couple,
               activeBg: c.coupleContainer,
               activeFg: c.coupleAccent,

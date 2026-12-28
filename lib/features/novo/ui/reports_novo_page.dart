@@ -9,7 +9,7 @@ import 'package:kuanto_app/features/novo/ui/novo_common.dart';
 import 'package:kuanto_app/features/transactions/models/transaction_models.dart';
 import 'package:kuanto_app/features/transactions/provider/transactions_provider.dart';
 
-/// Relatórios do Kuanto Novo: receita x despesa (6 meses), gasto por
+/// Relatórios do Kuanto: receita x despesa (6 meses), gasto por
 /// categoria do mês e maiores gastos. O relatório completo antigo continua
 /// acessível no fim da tela.
 class ReportsNovoPage extends ConsumerWidget {
@@ -157,9 +157,11 @@ class ReportsNovoPage extends ConsumerWidget {
           ),
           const NovoSectionTitle('Gastos por categoria — este mês'),
           if (categoryRows.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16),
-              child: Text('Nenhuma despesa paga neste mês.'),
+            const NovoEmpty(
+              icon: Icons.pie_chart_outline_rounded,
+              title: 'Nenhuma despesa paga neste mês',
+              subtitle: 'Lance e pague uma despesa para ver a divisão '
+                  'por categoria.',
             )
           else
             for (final row in categoryRows)
@@ -184,9 +186,10 @@ class ReportsNovoPage extends ConsumerWidget {
               ),
           const NovoSectionTitle('Maiores gastos do mês'),
           if (biggest.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16),
-              child: Text('Nenhum gasto neste mês.'),
+            const NovoEmpty(
+              icon: Icons.receipt_long_outlined,
+              title: 'Nenhum gasto neste mês',
+              subtitle: 'Os maiores gastos do mês aparecem aqui.',
             )
           else
             for (final tx in biggest.take(5))

@@ -20,7 +20,7 @@ import 'package:kuanto_app/features/transactions/models/transaction_models.dart'
     hide RecurringTransaction;
 import 'package:kuanto_app/features/transactions/provider/transactions_provider.dart';
 
-/// Lançamento rápido e completo do Kuanto Novo.
+/// Lançamento rápido e completo do Kuanto.
 ///
 /// Despesa/receita gravam na tabela `transactions` existente (sync real,
 /// aparece no app antigo) + extra da camada nova (conta/quem pagou/divisão).
@@ -99,7 +99,7 @@ class _QuickEntryNovoPageState extends ConsumerState<QuickEntryNovoPage> {
     return Scaffold(
       appBar: AppBar(title: const Text('Novo lançamento')),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+        padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
         children: [
           SegmentedButton<String>(
             segments: const [
@@ -130,14 +130,10 @@ class _QuickEntryNovoPageState extends ConsumerState<QuickEntryNovoPage> {
           Center(
             child: Text(
               money(_amount),
-              style: TextStyle(
-                fontSize: 40,
+              style: context.kuanto.typography.moneyHero.copyWith(
+                fontSize: 44,
                 fontWeight: FontWeight.w800,
-                color: _type == 'income'
-                    ? c.income
-                    : _type == 'expense'
-                    ? c.expense
-                    : c.brandPrimary,
+                color: c.textPrimary,
               ),
             ),
           ),

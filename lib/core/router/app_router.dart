@@ -79,7 +79,7 @@ class RouteNames {
   static const String creditCardDetail = '/credit-cards/detail';
   static const String budgetSetup = '/planning/budget-setup';
   static const String planningAlerts = '/planning/alerts';
-  // Kuanto Novo
+  // Kuanto
   static const String novoQuickEntry = '/novo/lancar';
   static const String novoAccounts = '/novo/contas';
   static const String novoDebts = '/novo/dividas';

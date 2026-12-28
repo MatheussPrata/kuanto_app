@@ -541,7 +541,7 @@ class _MainShellPageState extends ConsumerState<MainShellPage>
         ref.read(bottomNavIndexProvider.notifier).state = AppTab.home;
       },
       child: Scaffold(
-        extendBody: true,
+        extendBody: false,
         body: _LazyIndexedStack(
           index: selectedIndex,
           children: MainShellPage._pages,
@@ -557,7 +557,8 @@ class _MainShellPageState extends ConsumerState<MainShellPage>
               tooltip: 'Novo registro',
               backgroundColor: c.brandPrimary,
               foregroundColor: c.textOnBrand,
-              elevation: 4,
+              elevation: 8,
+              shadowColor: c.brandPrimary.withAlpha(115),
               shape: const CircleBorder(),
               onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
@@ -570,7 +571,7 @@ class _MainShellPageState extends ConsumerState<MainShellPage>
         ),
         floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
         bottomNavigationBar: BottomAppBar(
-          height: 68,
+          height: 72,
           padding: const EdgeInsets.symmetric(horizontal: 6),
           color: c.surface1,
           surfaceTintColor: Colors.transparent,
@@ -600,8 +601,8 @@ class _MainShellPageState extends ConsumerState<MainShellPage>
                 ),
                 const SizedBox(width: 52),
                 _ShellNavItem(
-                  icon: Icons.favorite_border_rounded,
-                  selectedIcon: Icons.favorite_rounded,
+                  icon: Icons.people_outline_rounded,
+                  selectedIcon: Icons.people_rounded,
                   label: 'Casal',
                   selected: selectedIndex == AppTab.casal,
                   onTap: () => selectTab(AppTab.casal),
@@ -667,15 +668,12 @@ class _ShellNavItem extends StatelessWidget {
                       horizontal: 12,
                       vertical: 4,
                     ),
-                    decoration: BoxDecoration(
-                      color: selected
-                          ? c.brandPrimaryContainer
-                          : Colors.transparent,
-                      borderRadius: k.radius.fullBorder,
+                    decoration: const BoxDecoration(
+                      color: Colors.transparent,
                     ),
                     child: Icon(
                       selected ? selectedIcon : icon,
-                      size: 22,
+                      size: 24,
                       color: fg,
                     ),
                   ),

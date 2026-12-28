@@ -14,15 +14,23 @@ ThemeData buildDarkTheme(Color seedColor) =>
 
 /// Persists and exposes the selected theme mode (`system`, `light`, `dark`).
 class ThemeModeNotifier extends StateNotifier<ThemeMode> {
-  ThemeModeNotifier() : super(ThemeMode.system) {
+  // Nova cara: escuro azul e o padrao; migracao unica na atualizacao.
+  ThemeModeNotifier() : super(ThemeMode.dark) {
     _load();
   }
 
   static const _prefsKey = 'theme_mode';
+  static const _migrationKey = 'kuanto_nova_cara_mode_v1';
 
   Future<void> _load() async {
     try {
       final prefs = await SharedPreferences.getInstance();
+      if (prefs.getBool(_migrationKey) != true) {
+        await prefs.setBool(_migrationKey, true);
+        await prefs.setString(_prefsKey, ThemeMode.dark.name);
+        state = ThemeMode.dark;
+        return;
+      }
       final raw = prefs.getString(_prefsKey);
       if (raw == null) return;
       state = switch (raw) {
@@ -54,8 +62,8 @@ ThemeData get darkTheme => KuantoThemeData.dark();
 
 /// Cores disponíveis para customização do accent (Mint oficial em primeiro lugar).
 const List<Color> kThemeSeedColors = [
-  Color(0xFF0C8577), // Menta (Oficial Kuanto 3.0)
-  Color(0xFF2563EB), // Azul
+  Color(0xFF38BDF8), // Azul (nova cara, oficial)
+  Color(0xFF0C8577), // Menta (Kuanto 3.0)
   Color(0xFF7C3AED), // Violeta
   Color(0xFFF97316), // Laranja
   Color(0xFFDB2777), // Rosa
@@ -66,16 +74,23 @@ const List<Color> kThemeSeedColors = [
 
 /// Persists the chosen accent color for the app theme.
 class ThemeColorNotifier extends StateNotifier<Color> {
-  // Azul banco (Kuanto Novo) como cor padrao do segundo app.
-  ThemeColorNotifier() : super(const Color(0xFF2563EB)) {
+  // Azul da nova cara como cor padrao.
+  ThemeColorNotifier() : super(const Color(0xFF38BDF8)) {
     _load();
   }
 
   static const _prefsKey = 'theme_primary_color';
+  static const _migrationKey = 'kuanto_nova_cara_color_v1';
 
   Future<void> _load() async {
     try {
       final prefs = await SharedPreferences.getInstance();
+      if (prefs.getBool(_migrationKey) != true) {
+        await prefs.setBool(_migrationKey, true);
+        await prefs.setInt(_prefsKey, 0xFF38BDF8);
+        state = const Color(0xFF38BDF8);
+        return;
+      }
       final value = prefs.getInt(_prefsKey);
       if (value != null) state = Color(value);
     } catch (_) {}

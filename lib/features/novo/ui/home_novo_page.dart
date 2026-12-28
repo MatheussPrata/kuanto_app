@@ -21,14 +21,16 @@ import 'package:kuanto_app/features/transactions/models/transaction_models.dart'
 import 'package:kuanto_app/features/transactions/provider/transactions_provider.dart';
 import 'package:kuanto_app/features/vaults/provider/vaults_provider.dart';
 
-/// Início estilo app de banco: saldo, contas, orçamento do mês, próximos
-/// vencimentos, últimas movimentações e reserva/meta.
+/// Inicio estilo app de banco (desenho aprovado): cabecalho com avatar,
+/// saldo direto no fundo, atalhos, contas, acerto do casal, orcamento,
+/// proximos vencimentos, reserva e ultimas movimentacoes.
 class HomeNovoPage extends ConsumerWidget {
   const HomeNovoPage({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final c = context.kuanto.colors;
+    final k = context.kuanto;
+    final c = k.colors;
     final user = ref.watch(currentUserProvider);
     final novo = ref.watch(novoDataProvider).valueOrNull ?? const NovoData();
     final transactions =
@@ -48,6 +50,11 @@ class HomeNovoPage extends ConsumerWidget {
         ref.watch(categoriesListProvider).valueOrNull ?? const [];
     final categoryById = {for (final cat in categories) cat.id: cat};
     final isPrivate = ref.watch(privacyModeProvider);
+    final meName = novo.couple.meName.isNotEmpty
+        ? novo.couple.meName
+        : (user?.username ?? 'Você');
+    final calc = coupleSettlement(transactions, novo, now);
+    final net = calc.netPartnerOwesMe;
 
     String show(double v) => isPrivate ? 'R\$ ••••' : money(v);
 
@@ -76,6 +83,9 @@ class HomeNovoPage extends ConsumerWidget {
 
     final recent = [...transactions]..sort((a, b) => b.date.compareTo(a.date));
 
+    void goTab(int tab) =>
+        ref.read(bottomNavIndexProvider.notifier).state = tab;
+
     return Scaffold(
       body: RefreshIndicator(
         onRefresh: () async {
@@ -83,310 +93,376 @@ class HomeNovoPage extends ConsumerWidget {
           await ref.read(novoDataProvider.notifier).refresh();
         },
         child: ListView(
-          padding: const EdgeInsets.only(bottom: 96),
+          padding: EdgeInsets.only(
+            top: MediaQuery.of(context).padding.top + 14,
+            bottom: 32,
+          ),
           children: [
-            Container(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [c.brandPrimary, const Color(0xFF1D4ED8)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: const BorderRadius.vertical(
-                  bottom: Radius.circular(28),
-                ),
-              ),
-              padding: EdgeInsets.fromLTRB(
-                20,
-                MediaQuery.of(context).padding.top + 16,
-                20,
-                24,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+            // Cabecalho: avatar, ola, mes e privacidade.
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: Row(
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          'Olá, ${user?.username ?? novo.couple.meName}',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 18,
+                  NovoAvatar(name: meName, color: c.coupleAccent),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Olá, $meName',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: k.typography.h3.copyWith(
+                            fontSize: 17,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
-                      ),
-                      IconButton(
-                        tooltip: isPrivate
-                            ? 'Mostrar valores'
-                            : 'Ocultar valores',
-                        onPressed: () =>
-                            ref.read(privacyModeProvider.notifier).toggle(),
-                        icon: Icon(
-                          isPrivate
-                              ? Icons.visibility_off_rounded
-                              : Icons.visibility_rounded,
-                          color: Colors.white,
+                        Text(
+                          monthLabel(now),
+                          style: k.typography.bodySm.copyWith(
+                            color: c.textSecondary,
+                          ),
                         ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: isPrivate ? 'Mostrar valores' : 'Ocultar valores',
+                    onPressed: () =>
+                        ref.read(privacyModeProvider.notifier).toggle(),
+                    style: IconButton.styleFrom(
+                      backgroundColor: c.surface2,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
                       ),
-                    ],
+                    ),
+                    icon: Icon(
+                      isPrivate
+                          ? Icons.visibility_off_outlined
+                          : Icons.visibility_outlined,
+                      color: c.brandPrimary,
+                    ),
                   ),
-                  const Text(
-                    'Saldo total nas contas',
-                    style: TextStyle(color: Colors.white70),
-                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 26),
+            // Saldo direto no fundo, sem cartao atras.
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                   Text(
-                    hasAccounts ? show(accountsTotal) : show(totals.balance),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 34,
+                    hasAccounts ? 'Saldo total nas contas' : 'Saldo do mês',
+                    style: k.typography.bodyMd.copyWith(color: c.textSecondary),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    show(hasAccounts ? accountsTotal : totals.balance),
+                    style: k.typography.moneyHero.copyWith(
+                      fontSize: 40,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
-                  Text(
-                    hasAccounts
-                        ? '${novo.activeAccounts.length} conta(s) • ${monthLabel(now)}'
-                        : 'Saldo do mês (cadastre uma conta em Mais > Contas)',
-                    style: const TextStyle(color: Colors.white70),
-                  ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 4),
                   Row(
                     children: [
-                      _HeaderStat(
-                        label: 'Entradas do mês',
-                        value: show(totals.income),
-                        icon: Icons.arrow_downward_rounded,
+                      Icon(
+                        totals.balance >= 0
+                            ? Icons.arrow_drop_up_rounded
+                            : Icons.arrow_drop_down_rounded,
+                        size: 20,
+                        color: totals.balance >= 0 ? c.brandPrimary : c.expense,
                       ),
-                      const SizedBox(width: 12),
-                      _HeaderStat(
-                        label: 'Saídas do mês',
-                        value: show(totals.expense),
-                        icon: Icons.arrow_upward_rounded,
+                      Text(
+                        '${show(totals.balance.abs())} este mês',
+                        style: k.typography.bodyMd.copyWith(
+                          color: totals.balance >= 0
+                              ? c.brandPrimary
+                              : c.expense,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ],
                   ),
                 ],
               ),
             ),
-            if (hasAccounts) ...[
-              NovoSectionTitle(
-                'Minhas contas',
-                actionLabel: 'Ver todas',
-                onAction: () => context.push(RouteNames.novoAccounts),
+            const SizedBox(height: 24),
+            // Atalhos.
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  _Shortcut(
+                    icon: Icons.swap_horiz_rounded,
+                    label: 'Transferir',
+                    onTap: () => context.push(RouteNames.novoAccounts),
+                  ),
+                  _Shortcut(
+                    icon: Icons.receipt_long_outlined,
+                    label: 'Pagar',
+                    onTap: () => context.push(RouteNames.novoFixedBills),
+                  ),
+                  _Shortcut(
+                    icon: Icons.flag_outlined,
+                    label: 'Metas',
+                    onTap: () => context.push(RouteNames.goals),
+                  ),
+                  _Shortcut(
+                    icon: Icons.grid_view_outlined,
+                    label: 'Mais',
+                    onTap: () => goTab(AppTab.more),
+                  ),
+                ],
               ),
-              SizedBox(
-                height: 104,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  itemCount: novo.activeAccounts.length,
-                  separatorBuilder: (_, __) => const SizedBox(width: 12),
-                  itemBuilder: (context, i) {
-                    final account = novo.activeAccounts[i];
-                    final balance = accountBalance(account, transactions, novo);
-                    return InkWell(
-                      onTap: () => context.push(RouteNames.novoAccounts),
-                      borderRadius: BorderRadius.circular(16),
-                      child: Container(
-                        width: 190,
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: c.surface1,
-                          border: Border.all(color: c.borderSubtle),
-                          borderRadius: BorderRadius.circular(16),
-                        ),
+            ),
+            // Contas.
+            NovoSectionTitle(
+              'Minhas contas',
+              actionLabel: 'Ver todas',
+              onAction: () => context.push(RouteNames.novoAccounts),
+            ),
+            if (!hasAccounts)
+              NovoEmpty(
+                icon: Icons.account_balance_outlined,
+                title: 'Nenhuma conta cadastrada',
+                subtitle:
+                    'Cadastre suas contas para ver o saldo real de cada uma.',
+                actionLabel: 'Cadastrar conta',
+                onAction: () => context.push(RouteNames.novoAccounts),
+              )
+            else
+              for (final account in novo.activeAccounts)
+                _Row(
+                  icon: accountIcon(account.type),
+                  title: account.name,
+                  subtitle: account.typeLabel,
+                  value: show(accountBalance(account, transactions, novo)),
+                  onTap: () => context.push(RouteNames.novoAccounts),
+                ),
+            // Acerto do casal.
+            NovoSectionTitle(
+              'Acerto do casal',
+              actionLabel: 'Detalhes',
+              onAction: () => goTab(AppTab.casal),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: InkWell(
+                onTap: () => goTab(AppTab.casal),
+                borderRadius: BorderRadius.circular(20),
+                child: Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: c.surface1,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: c.borderSubtle.withAlpha(140)),
+                  ),
+                  child: Row(
+                    children: [
+                      NovoAvatar(
+                        name: novo.couple.partnerName,
+                        color: c.coupleAccent,
+                        size: 42,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Row(
-                              children: [
-                                Icon(
-                                  accountIcon(account.type),
-                                  color: Color(account.color),
-                                  size: 20,
-                                ),
-                                const SizedBox(width: 6),
-                                Expanded(
-                                  child: Text(
-                                    account.name,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const Spacer(),
                             Text(
-                              show(balance),
-                              style: const TextStyle(
-                                fontSize: 17,
-                                fontWeight: FontWeight.w800,
+                              net.abs() < 0.005
+                                  ? 'Tudo acertado por aqui'
+                                  : net > 0
+                                  ? '${novo.couple.partnerName} deve pra você'
+                                  : 'Você deve pra ${novo.couple.partnerName}',
+                              style: k.typography.bodyLg.copyWith(
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                             Text(
-                              account.typeLabel,
-                              style: TextStyle(color: c.textSecondary),
+                              'Gastos compartilhados de '
+                              '${monthNamesPt[now.month - 1]}',
+                              style: k.typography.bodySm.copyWith(
+                                color: c.textSecondary,
+                              ),
                             ),
                           ],
                         ),
                       ),
-                    );
-                  },
+                      Text(
+                        show(net.abs()),
+                        style: k.typography.moneyCard.copyWith(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          color: c.coupleAccent,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ],
+            ),
+            // Orcamento.
             NovoSectionTitle(
               'Orçamento do mês',
               actionLabel: 'Planejar',
               onAction: () => context.push(RouteNames.novoBudgets),
             ),
-            Card(
-              margin: const EdgeInsets.symmetric(horizontal: 16),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: plan == null || plan.monthlyBudget <= 0
-                    ? const Text(
-                        'Sem orçamento definido para este mês. '
-                        'Toque em Planejar para montar o seu.',
-                      )
-                    : Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  '${show(spent)} de ${show(plan.monthlyBudget)}',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ),
-                              Text(
-                                '${(spent / plan.monthlyBudget * 100).clamp(0, 999).toStringAsFixed(0)}%',
-                              ),
-                            ],
+            if (plan == null || plan.monthlyBudget <= 0)
+              NovoEmpty(
+                icon: Icons.pie_chart_outline_rounded,
+                title: 'Sem orçamento neste mês',
+                subtitle:
+                    'Monte um limite para acompanhar quanto ainda dá '
+                    'para gastar.',
+                actionLabel: 'Planejar orçamento',
+                onAction: () => context.push(RouteNames.novoBudgets),
+              )
+            else
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '${show(spent)} de ${show(plan.monthlyBudget)}',
+                            style: k.typography.bodyMd.copyWith(
+                              color: c.textSecondary,
+                            ),
                           ),
-                          const SizedBox(height: 8),
-                          LinearProgressIndicator(
-                            value: (spent / plan.monthlyBudget).clamp(0.0, 1.0),
-                            minHeight: 8,
-                            borderRadius: BorderRadius.circular(8),
+                        ),
+                        Text(
+                          '${(spent / plan.monthlyBudget * 100).clamp(0, 999).toStringAsFixed(0)}%',
+                          style: k.typography.bodyMd.copyWith(
+                            color: spent > plan.monthlyBudget
+                                ? c.expense
+                                : c.brandPrimary,
+                            fontWeight: FontWeight.w700,
                           ),
-                          const SizedBox(height: 8),
-                          Text(
-                            spent > plan.monthlyBudget
-                                ? 'Passou ${show(spent - plan.monthlyBudget)} do orçamento.'
-                                : 'Ainda dá para gastar ${show(plan.monthlyBudget - spent)}.',
-                            style: TextStyle(color: c.textSecondary),
-                          ),
-                        ],
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: LinearProgressIndicator(
+                        value: (spent / plan.monthlyBudget).clamp(0.0, 1.0),
+                        minHeight: 8,
+                        backgroundColor: c.surface2,
+                        color: spent > plan.monthlyBudget
+                            ? c.expense
+                            : c.brandPrimary,
                       ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      spent > plan.monthlyBudget
+                          ? 'Passou ${show(spent - plan.monthlyBudget)} do orçamento.'
+                          : 'Ainda dá para gastar ${show(plan.monthlyBudget - spent)}.',
+                      style: k.typography.bodySm.copyWith(
+                        color: c.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
+            // Vencimentos.
             NovoSectionTitle(
               'Próximos vencimentos',
               actionLabel: 'Agenda',
               onAction: () => context.push(RouteNames.novoFixedBills),
             ),
             if (upcoming.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 16),
-                child: Text('Nada vencendo por aqui.'),
+              const NovoEmpty(
+                icon: Icons.event_available_outlined,
+                title: 'Nada vencendo por aqui',
+                subtitle:
+                    'Contas fixas, faturas e parcelas aparecem aqui '
+                    'antes de vencer.',
               )
             else
               for (final item in upcoming.take(5))
-                ListTile(
-                  leading: const Icon(Icons.event_rounded),
-                  title: Text(item.title),
-                  subtitle: Text(dayLabel(item.date)),
-                  trailing: item.amount > 0
-                      ? Text(
-                          show(item.amount),
-                          style: const TextStyle(fontWeight: FontWeight.w700),
-                        )
-                      : null,
+                _Row(
+                  icon: Icons.event_outlined,
+                  title: item.title,
+                  subtitle: dayLabel(item.date),
+                  value: item.amount > 0 ? show(item.amount) : null,
+                  valueColor: c.warning,
+                  onTap: () => context.push(RouteNames.novoFixedBills),
                 ),
+            // Reserva e metas.
             NovoSectionTitle(
               'Reserva e metas',
               actionLabel: 'Ver',
               onAction: () => context.push(RouteNames.goals),
             ),
             if (goals.isEmpty && vaults.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 16),
-                child: Text('Nenhuma meta ou cofre ainda.'),
+              NovoEmpty(
+                icon: Icons.savings_outlined,
+                title: 'Nenhuma meta ou cofre ainda',
+                subtitle:
+                    'Guarde para um objetivo e acompanhe o progresso '
+                    'daqui.',
+                actionLabel: 'Criar meta',
+                onAction: () => context.push(RouteNames.goals),
               )
             else ...[
               for (final goal in goals.take(3))
-                ListTile(
-                  leading: Icon(Icons.flag_rounded, color: Color(goal.color)),
-                  title: Text(goal.name),
-                  subtitle: LinearProgressIndicator(
-                    value: goal.targetAmount <= 0
-                        ? 0
-                        : (goal.savedAmount / goal.targetAmount).clamp(
-                            0.0,
-                            1.0,
-                          ),
-                  ),
-                  trailing: Text(
-                    '${show(goal.savedAmount)} / ${show(goal.targetAmount)}',
-                  ),
+                _Row(
+                  icon: Icons.flag_outlined,
+                  title: goal.name,
+                  subtitle:
+                      '${show(goal.savedAmount)} de ${show(goal.targetAmount)}',
+                  value: goal.targetAmount <= 0
+                      ? null
+                      : '${(goal.savedAmount / goal.targetAmount * 100).clamp(0, 999).toStringAsFixed(0)}%',
+                  onTap: () => context.push(RouteNames.goals),
                 ),
               for (final vault in vaults.take(3))
-                ListTile(
-                  leading: const Icon(Icons.savings_rounded),
-                  title: Text(vault.name),
-                  subtitle: Text(vault.isShared ? 'Cofre do casal' : 'Cofre'),
-                  trailing: Text(show(vault.totalSaved)),
+                _Row(
+                  icon: Icons.savings_outlined,
+                  title: vault.name,
+                  subtitle: vault.isShared ? 'Cofre do casal' : 'Cofre',
+                  value: show(vault.totalSaved),
                   onTap: () => context.push('/vaults/${vault.id}'),
                 ),
             ],
+            // Movimentacoes.
             NovoSectionTitle(
               'Últimas movimentações',
               actionLabel: 'Extrato',
-              onAction: () => ref.read(bottomNavIndexProvider.notifier).state =
-                  AppTab.extrato,
+              onAction: () => goTab(AppTab.extrato),
             ),
             if (recent.isEmpty)
               const NovoEmpty(
-                icon: Icons.receipt_long_rounded,
+                icon: Icons.receipt_long_outlined,
                 title: 'Nenhuma movimentação ainda',
                 subtitle: 'Toque no + para lançar a primeira.',
               )
             else
               for (final tx in recent.take(8))
-                ListTile(
-                  leading: CircleAvatar(
-                    backgroundColor: c.brandPrimaryContainer,
-                    child: Icon(
-                      categoryIcon(
-                        categoryById[tx.categoryId]?.icon ?? 'category',
-                      ),
-                      color: c.brandPrimary,
-                      size: 20,
-                    ),
+                _Row(
+                  icon: categoryIcon(
+                    categoryById[tx.categoryId]?.icon ?? 'category',
                   ),
-                  title: Text(tx.description),
-                  subtitle: Text(
-                    '${dayLabel(tx.date)}'
-                    '${categoryById[tx.categoryId] != null ? ' • ${categoryById[tx.categoryId]!.name}' : ''}'
-                    '${tx.isPaid ? '' : ' • pendente'}',
-                  ),
-                  trailing: Text(
-                    isPrivate
-                        ? '••••'
-                        : signedMoney(tx.isExpense ? -tx.amount : tx.amount),
-                    style: TextStyle(
-                      fontWeight: FontWeight.w700,
-                      color: tx.isExpense ? c.expense : c.income,
-                    ),
-                  ),
+                  title: tx.description,
+                  subtitle:
+                      '${dayLabel(tx.date)}'
+                      '${categoryById[tx.categoryId] != null ? ' • ${categoryById[tx.categoryId]!.name}' : ''}'
+                      '${tx.isPaid ? '' : ' • pendente'}',
+                  value: isPrivate
+                      ? '••••'
+                      : signedMoney(tx.isExpense ? -tx.amount : tx.amount),
+                  valueColor: tx.isExpense ? c.textPrimary : c.brandPrimary,
                   onTap: () => context.push(
                     RouteNames.transactionForm,
                     extra: {'id': tx.id, 'isEditing': true},
@@ -413,49 +489,111 @@ class HomeNovoPage extends ConsumerWidget {
   }
 }
 
-class _HeaderStat extends StatelessWidget {
-  const _HeaderStat({
-    required this.label,
-    required this.value,
+class _Shortcut extends StatelessWidget {
+  const _Shortcut({
     required this.icon,
+    required this.label,
+    required this.onTap,
   });
 
-  final String label;
-  final String value;
   final IconData icon;
+  final String label;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: Colors.white.withOpacity(0.16),
-          borderRadius: BorderRadius.circular(14),
-        ),
+    final k = context.kuanto;
+    final c = k.colors;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(20),
+      child: SizedBox(
+        width: 72,
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Icon(icon, color: Colors.white, size: 16),
-                const SizedBox(width: 4),
-                Expanded(
-                  child: Text(
-                    label,
-                    style: const TextStyle(color: Colors.white70, fontSize: 12),
-                  ),
-                ),
-              ],
+            Container(
+              width: 56,
+              height: 56,
+              decoration: BoxDecoration(
+                color: c.surface2,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, color: c.brandPrimary, size: 24),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 8),
             Text(
-              value,
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w800,
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: k.typography.bodySm.copyWith(color: c.textSecondary),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Row extends StatelessWidget {
+  const _Row({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    this.value,
+    this.valueColor,
+    this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final String? value;
+  final Color? valueColor;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = context.kuanto;
+    final c = k.colors;
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 7, 24, 7),
+        child: Row(
+          children: [
+            NovoIconBox(icon: icon),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: k.typography.bodyLg.copyWith(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: k.typography.bodySm.copyWith(color: c.textSecondary),
+                  ),
+                ],
               ),
             ),
+            if (value != null)
+              Text(
+                value!,
+                style: k.typography.moneyRow.copyWith(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w700,
+                  color: valueColor ?? c.textPrimary,
+                ),
+              ),
           ],
         ),
       ),

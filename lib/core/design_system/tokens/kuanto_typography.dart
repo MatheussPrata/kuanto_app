@@ -3,7 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 /// Tokens tipográficos do Kuanto 3.0.
 ///
-/// Combina **Plus Jakarta Sans** (display, títulos, valores hero/card)
+/// Combina **Sora** (display, títulos, valores hero/card)
 /// com **Inter** (corpo, rótulos, valores em linha), garantindo
 /// `FontFeature.tabularFigures()` em todos os números financeiros.
 @immutable
@@ -39,7 +39,7 @@ class KuantoTypography {
       Color? color,
       List<FontFeature>? fontFeatures,
     }) {
-      return GoogleFonts.plusJakartaSans(
+      return GoogleFonts.sora(
         fontSize: size,
         height: heightPx / size,
         fontWeight: weight,
@@ -98,10 +98,10 @@ class KuantoTypography {
         letterSpacing: -0.24,
         fontFeatures: tabular,
       ),
-      moneyRow: body(
+      moneyRow: display(
         16,
         20,
-        FontWeight.w500,
+        FontWeight.w600,
         fontFeatures: tabular,
       ),
     );

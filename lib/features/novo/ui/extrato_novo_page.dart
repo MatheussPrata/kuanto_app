@@ -73,7 +73,7 @@ class _ExtratoNovoPageState extends ConsumerState<ExtratoNovoPage> {
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
             child: SearchBar(
               hintText: 'Buscar descrição, categoria ou item da compra',
               leading: const Icon(Icons.search_rounded),
@@ -82,7 +82,7 @@ class _ExtratoNovoPageState extends ConsumerState<ExtratoNovoPage> {
           ),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 24),
             child: Row(
               children: [
                 _filterChip(
@@ -216,10 +216,10 @@ class _ExtratoNovoPageState extends ConsumerState<ExtratoNovoPage> {
                     .where((t) => t.isExpense && t.isPaid)
                     .fold<double>(0, (s, t) => s + t.amount);
                 return ListView(
-                  padding: const EdgeInsets.only(bottom: 96),
+                  padding: const EdgeInsets.only(bottom: 32),
                   children: [
                     Card(
-                      margin: const EdgeInsets.all(16),
+                      margin: const EdgeInsets.fromLTRB(24, 12, 24, 4),
                       child: Padding(
                         padding: const EdgeInsets.all(16),
                         child: Row(
@@ -251,7 +251,7 @@ class _ExtratoNovoPageState extends ConsumerState<ExtratoNovoPage> {
                     ),
                     for (final entry in grouped.entries) ...[
                       Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+                        padding: const EdgeInsets.fromLTRB(24, 18, 24, 4),
                         child: Text(
                           dayLabel(entry.value.first.date),
                           style: const TextStyle(fontWeight: FontWeight.w700),

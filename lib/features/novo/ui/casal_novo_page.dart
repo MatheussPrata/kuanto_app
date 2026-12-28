@@ -79,7 +79,7 @@ class _CasalNovoPageState extends ConsumerState<CasalNovoPage> {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.only(bottom: 96),
+        padding: const EdgeInsets.only(bottom: 32),
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
@@ -241,7 +241,8 @@ class _CasalNovoPageState extends ConsumerState<CasalNovoPage> {
           if (goals.isEmpty && sharedVaults.isEmpty)
             const Padding(
               padding: EdgeInsets.symmetric(horizontal: 16),
-              child: Text('Nenhuma meta conjunta ou cofre do casal ainda.'),
+              child: Text('Nenhuma meta conjunta ou cofre do casal ainda. '
+                  'Crie uma meta para guardar a dois.'),
             )
           else ...[
             for (final goal in goals.take(4))
@@ -282,7 +283,7 @@ class _CasalNovoPageState extends ConsumerState<CasalNovoPage> {
           const SizedBox(height: 8),
           if (visible.isEmpty)
             const NovoEmpty(
-              icon: Icons.favorite_border_rounded,
+              icon: Icons.people_outline_rounded,
               title: 'Nada neste filtro',
               subtitle: 'Marque "Compartilhado com o casal" ao lançar para entrar no acerto.',
             )

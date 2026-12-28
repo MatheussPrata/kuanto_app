@@ -1016,7 +1016,7 @@ class _TransactionFormPageState extends ConsumerState<TransactionFormPage> {
                     borderRadius: BorderRadius.circular(4),
                   ),
                   child: Text(
-                    'Melhor dia! 🚀',
+                    'Melhor dia!',
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.bold,

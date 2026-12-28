@@ -14,6 +14,7 @@ import 'package:kuanto_app/features/novo/ui/novo_common.dart';
 import 'package:kuanto_app/features/planning/models/planning_models.dart';
 import 'package:kuanto_app/features/planning/provider/planning_provider.dart';
 import 'package:kuanto_app/features/settings/services/backup_service.dart';
+import 'package:kuanto_app/features/sync/ui/pages/sync_pending_page.dart';
 import 'package:kuanto_app/features/transactions/models/transaction_models.dart';
 import 'package:kuanto_app/features/transactions/provider/transactions_provider.dart';
 
@@ -43,14 +44,15 @@ class MaisNovoPage extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Mais')),
       body: ListView(
-        padding: const EdgeInsets.only(bottom: 96),
+        padding: const EdgeInsets.only(bottom: 32),
         children: [
           ListTile(
-            leading: const CircleAvatar(child: Icon(Icons.person_rounded)),
-            title: Text(user?.username ?? novo.couple.meName),
-            subtitle: Text(
-              user?.email ?? 'Kuanto Novo • mesmo login do Kuanto antigo',
+            leading: NovoAvatar(
+              name: user?.username ?? novo.couple.meName,
+              color: context.kuanto.colors.coupleAccent,
             ),
+            title: Text(user?.username ?? novo.couple.meName),
+            subtitle: Text(user?.email ?? 'Conta do Kuanto'),
           ),
           ListTile(
             leading: Icon(
@@ -83,6 +85,22 @@ class MaisNovoPage extends ConsumerWidget {
                 }
               },
               child: const Text('Sincronizar'),
+            ),
+          ),
+          ListTile(
+            leading: NovoIconBox(icon: Icons.sync_problem_outlined),
+            title: const Text(
+              'Pendências de sincronização',
+              style: TextStyle(fontWeight: FontWeight.w700),
+            ),
+            subtitle: const Text(
+              'Último sync, conflitos e reenvio do que ficou pendente',
+            ),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const SyncPendingPage(),
+              ),
             ),
           ),
           const Divider(),
@@ -169,14 +187,14 @@ class MaisNovoPage extends ConsumerWidget {
             context,
             icon: Icons.apps_rounded,
             title: 'Funcionalidades',
-            subtitle: 'Tudo que o Kuanto Novo faz, num lugar só',
+            subtitle: 'Tudo que o Kuanto faz, num lugar só',
             route: RouteNames.novoFeatures,
           ),
           _item(
             context,
             icon: Icons.smart_toy_rounded,
             title: 'Conectar IA (MCP)',
-            subtitle: 'Mesmo motor do Kuanto antigo',
+            subtitle: 'Conecte sua IA ao Kuanto',
             route: RouteNames.mcpConnect,
           ),
         ],
@@ -193,10 +211,7 @@ class MaisNovoPage extends ConsumerWidget {
     VoidCallback? before,
   }) {
     return ListTile(
-      leading: CircleAvatar(
-        backgroundColor: context.kuanto.colors.brandPrimaryContainer,
-        child: Icon(icon, color: context.kuanto.colors.brandPrimary),
-      ),
+      leading: NovoIconBox(icon: icon),
       title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
       subtitle: Text(subtitle),
       trailing: const Icon(Icons.chevron_right_rounded),
@@ -232,7 +247,7 @@ class FeaturesNovoPage extends StatelessWidget {
         'Agrupado por dia, busca até por item da compra itemizada e filtros de período, pessoa, tipo, conta, cartão e categoria.',
       ),
       (
-        Icons.favorite_rounded,
+        Icons.people_outline_rounded,
         'Casal',
         'Dois perfis, compartilhado/individual, divisão 50/50 ou %, acerto do mês, orçamento da casa e metas conjuntas.',
       ),
@@ -279,7 +294,7 @@ class FeaturesNovoPage extends StatelessWidget {
       (
         Icons.cloud_sync_rounded,
         'Offline-first',
-        'Funciona sem internet e sincroniza com o mesmo backend do Kuanto antigo. Os dois apps convivem no mesmo celular.',
+        'Funciona sem internet e sincroniza quando a conexão volta, sem perder lançamento.',
       ),
       (
         Icons.file_download_rounded,
@@ -295,20 +310,17 @@ class FeaturesNovoPage extends StatelessWidget {
           const Padding(
             padding: EdgeInsets.all(16),
             child: Text(
-              'O Kuanto Novo é o segundo app, ao lado do antigo, com o mesmo '
-              'login e o mesmo motor. Lançamentos, categorias, cartões, '
-              'recorrentes, orçamento, metas e cofres sincronizam de verdade. '
-              'Contas, dívidas, investimentos e acerto do casal já funcionam '
-              'neste aparelho e viajam no backup/sync atual; a tabela própria '
-              'no servidor entra na Fase 1 do backend.',
+              'Esta é a nova cara do Kuanto, no mesmo app e na mesma conta: '
+              'teus dados e teu login continuam. Lançamentos, categorias, '
+              'cartões, recorrentes, orçamento, metas e cofres sincronizam '
+              'de verdade. Contas, dívidas, investimentos e acerto do casal '
+              'já funcionam neste aparelho e viajam no backup/sync atual; '
+              'a tabela própria no servidor entra numa próxima etapa.',
             ),
           ),
           for (final item in items)
             ListTile(
-              leading: CircleAvatar(
-                backgroundColor: context.kuanto.colors.brandPrimaryContainer,
-                child: Icon(item.$1, color: context.kuanto.colors.brandPrimary),
-              ),
+              leading: NovoIconBox(icon: item.$1),
               title: Text(
                 item.$2,
                 style: const TextStyle(fontWeight: FontWeight.w700),
@@ -321,7 +333,7 @@ class FeaturesNovoPage extends StatelessWidget {
   }
 }
 
-/// Configurações do Kuanto Novo.
+/// Configurações do Kuanto.
 class SettingsNovoPage extends ConsumerWidget {
   const SettingsNovoPage({super.key});
 
@@ -350,7 +362,7 @@ class SettingsNovoPage extends ConsumerWidget {
             onTap: () => context.push(RouteNames.tags),
           ),
           ListTile(
-            leading: const Icon(Icons.favorite_rounded),
+            leading: const Icon(Icons.people_outline_rounded),
             title: const Text('Perfil do casal'),
             subtitle: Text(
               '${novo.couple.meName} e ${novo.couple.partnerName} • '

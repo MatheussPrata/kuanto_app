@@ -34,7 +34,7 @@ class AccountsNovoPage extends ConsumerWidget {
         label: const Text('Nova conta'),
       ),
       body: ListView(
-        padding: const EdgeInsets.only(bottom: 96),
+        padding: const EdgeInsets.only(bottom: 32),
         children: [
           Card(
             margin: const EdgeInsets.all(16),
@@ -376,7 +376,7 @@ class DebtsNovoPage extends ConsumerWidget {
         label: const Text('Nova dívida'),
       ),
       body: ListView(
-        padding: const EdgeInsets.only(bottom: 96),
+        padding: const EdgeInsets.only(bottom: 32),
         children: [
           Card(
             margin: const EdgeInsets.all(16),
@@ -463,7 +463,7 @@ class DebtsNovoPage extends ConsumerWidget {
                       const SizedBox(height: 8),
                       Text(
                         debt.isSettled
-                            ? 'Quitada 🎉'
+                            ? 'Quitada'
                             : '${debt.paidInstallments}/${debt.totalInstallments} parcelas • '
                                   'faltam ${money(debt.remainingAmount)} • '
                                   'próxima ${money(debt.installmentAmount)} '
@@ -783,7 +783,7 @@ class PatrimonioNovoPage extends ConsumerWidget {
         label: const Text('Novo investimento'),
       ),
       body: ListView(
-        padding: const EdgeInsets.only(bottom: 96),
+        padding: const EdgeInsets.only(bottom: 32),
         children: [
           Card(
             margin: const EdgeInsets.all(16),

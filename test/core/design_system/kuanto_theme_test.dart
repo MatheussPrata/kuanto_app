@@ -94,21 +94,21 @@ void main() {
       }
     });
 
-    test('Ponte de compatibilidade app_theme expõe Mint oficial como padrão',
+    test('Ponte de compatibilidade app_theme expõe azul da nova cara como padrão',
         () {
-      expect(kThemeSeedColors.first, equals(KuantoColorTokens.defaultLightMint));
-      final light = buildLightTheme(KuantoColorTokens.defaultLightMint);
-      final dark = buildDarkTheme(KuantoColorTokens.defaultLightMint);
+      expect(kThemeSeedColors.first, equals(KuantoColorTokens.brandBlue));
+      final light = buildLightTheme(KuantoColorTokens.brandBlue);
+      final dark = buildDarkTheme(KuantoColorTokens.brandBlue);
 
       expect(light.extension<KuantoTheme>(), isNotNull);
       expect(dark.extension<KuantoTheme>(), isNotNull);
       expect(
         dark.extension<KuantoTheme>()!.colors.background,
-        equals(const Color(0xFF0A1220)),
+        equals(const Color(0xFF060D1A)),
       );
       expect(
         dark.extension<KuantoTheme>()!.colors.brandPrimary,
-        equals(const Color(0xFF2DD4BF)),
+        equals(const Color(0xFF38BDF8)),
       );
     });
   });
