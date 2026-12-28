@@ -78,7 +78,7 @@ class KuantoColorTokens {
       textOnBrand: Color(0xFFFFFFFF),
       brandPrimary: brandBlueLight,
       brandPrimaryContainer: Color(0xFFE0F2FE),
-      brandPrimaryOnContainer: Color(0xFF075985),
+      brandPrimaryOnContainer: Color(0xFF0C4A6E),
       deepNavy: Color(0xFF060D1A),
       income: Color(0xFF15803D),
       incomeContainer: Color(0xFFDCFCE7),
