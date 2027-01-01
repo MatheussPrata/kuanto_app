@@ -64,50 +64,6 @@ class AuthRepository {
     }
   }
 
-  /// Creates a local guest session WITHOUT any network call.
-  /// Use for offline/guest mode - data stays local only.
-  Future<ApiResponse<AuthResponse>> guestLogin() async {
-    try {
-      // Generate a local guest user ID
-      final guestUserId = 'guest_${DateTime.now().millisecondsSinceEpoch}';
-      final guestEmail = 'guest_$guestUserId@local';
-      final guestUsername = 'Convidado_${guestUserId.substring(guestUserId.length - 4)}';
-
-      // Create a mock AuthResponse for local session
-      final authResponse = AuthResponse(
-        accessToken: 'guest_token_$guestUserId',
-        refreshToken: 'guest_refresh_$guestUserId',
-        user: User(
-          id: guestUserId,
-          email: guestEmail,
-          username: guestUsername,
-          createdAt: DateTime.now(),
-          updatedAt: DateTime.now(),
-        ),
-      );
-
-      // Persist locally only - NO network call
-      await _persistGuestSession(authResponse);
-
-      return ApiResponse.success(
-        data: authResponse,
-        message: 'Modo convidado ativado (offline)',
-      );
-    } catch (e) {
-      return ApiResponse.error(message: 'Erro inesperado: $e');
-    }
-  }
-
-  Future<void> _persistGuestSession(AuthResponse authResponse) async {
-    await _storage.write(key: StorageKeys.accessToken, value: authResponse.accessToken);
-    await _storage.write(key: StorageKeys.refreshToken, value: authResponse.refreshToken);
-    await _storage.write(key: StorageKeys.userId, value: authResponse.user.id);
-    await _storage.write(key: StorageKeys.userEmail, value: authResponse.user.email);
-    await _storage.write(key: StorageKeys.username, value: authResponse.user.username);
-    // Mark as guest mode
-    await _storage.write(key: StorageKeys.isGuestMode, value: 'true');
-  }
-
   Future<ApiResponse<AuthResponse>> _handleAuthResponse(Response response) async {
     final body = response.data;
     if (body is Map<String, dynamic> && body['data'] is Map<String, dynamic>) {

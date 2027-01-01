@@ -197,6 +197,40 @@ class MaisNovoPage extends ConsumerWidget {
             subtitle: 'Conecte sua IA ao Kuanto',
             route: RouteNames.mcpConnect,
           ),
+          const Divider(),
+          ListTile(
+            leading: const NovoIconBox(icon: Icons.logout_rounded),
+            title: const Text(
+              'Sair da conta',
+              style: TextStyle(fontWeight: FontWeight.w700),
+            ),
+            subtitle: const Text('Volta para a tela de login'),
+            onTap: () async {
+              final confirmed = await showDialog<bool>(
+                context: context,
+                builder: (ctx) => AlertDialog(
+                  title: const Text('Sair da conta?'),
+                  content: const Text(
+                    'Seus dados continuam salvos na sua conta. '
+                    'Você entra de novo com e-mail e senha.',
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.of(ctx).pop(false),
+                      child: const Text('Cancelar'),
+                    ),
+                    FilledButton(
+                      onPressed: () => Navigator.of(ctx).pop(true),
+                      child: const Text('Sair'),
+                    ),
+                  ],
+                ),
+              );
+              if (confirmed != true || !context.mounted) return;
+              await ref.read(authControllerProvider.notifier).logout();
+              if (context.mounted) context.go(RouteNames.login);
+            },
+          ),
         ],
       ),
     );

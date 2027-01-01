@@ -53,31 +53,41 @@ class AuthController extends StateNotifier<AuthState> {
     state = state.copyWith(status: AuthStatus.loading);
 
     final isLoggedIn = await _repository.isLoggedIn();
-    if (isLoggedIn) {
-      final isGuest = await _repository.isGuestMode();
-      if (!isGuest) {
-        // Renova a sessão ao abrir o app: o prazo de inatividade (40 dias)
-        // passa a contar a partir do último uso, e não da data do login.
-        // Roda em segundo plano para não atrasar a abertura do app.
-        _repository.refreshToken().ignore();
+    if (!isLoggedIn) {
+      state = state.copyWith(status: AuthStatus.unauthenticated);
+      return;
+    }
+
+    // Sessão de convidado antiga (ex.: app de teste) não é conta real:
+    // descarta e cai na tela de login, em vez de abrir zerado como
+    // "Convidado_XXXX". Sessão real existente é preservada normalmente.
+    if (await _repository.isGuestMode()) {
+      await _repository.logout();
+      try {
+        await db.AppDatabase().clearAllData();
+      } catch (_) {
+        // Best effort: mesmo se a base local falhar, vai para o login.
       }
-      final user = await _repository.getStoredUser();
-      if (user != null) {
-        state = state.copyWith(status: AuthStatus.authenticated, user: user);
-      } else {
-        // For non-guest users, try to fetch from server
-        if (!isGuest) {
-          final result = await _repository.getCurrentUser();
-          if (result.isSuccess && result.data != null) {
-            state = state.copyWith(status: AuthStatus.authenticated, user: result.data);
-          } else {
-            state = state.copyWith(status: AuthStatus.unauthenticated);
-          }
-        } else {
-          // Guest user but no stored data - clear session
-          state = state.copyWith(status: AuthStatus.unauthenticated);
-        }
-      }
+      HomeWidgetService.instance.clearOnLogout().ignore();
+      state = const AuthState(status: AuthStatus.unauthenticated);
+      return;
+    }
+
+    // Renova a sessão ao abrir o app: o prazo de inatividade (40 dias)
+    // passa a contar a partir do último uso, e não da data do login.
+    // Roda em segundo plano para não atrasar a abertura do app.
+    _repository.refreshToken().ignore();
+    final user = await _repository.getStoredUser();
+    if (user != null) {
+      state = state.copyWith(status: AuthStatus.authenticated, user: user);
+      return;
+    }
+    final result = await _repository.getCurrentUser();
+    if (result.isSuccess && result.data != null) {
+      state = state.copyWith(
+        status: AuthStatus.authenticated,
+        user: result.data,
+      );
     } else {
       state = state.copyWith(status: AuthStatus.unauthenticated);
     }
@@ -111,30 +121,6 @@ class AuthController extends StateNotifier<AuthState> {
     }
   }
 
-  Future<void> guestLogin() async {
-    state = state.copyWith(status: AuthStatus.loading, error: null);
-
-    try {
-      final result = await _repository.guestLogin();
-      if (result.isSuccess && result.data != null) {
-        state = state.copyWith(
-          status: AuthStatus.authenticated,
-          user: result.data!.user,
-          error: null,
-        );
-      } else {
-        state = state.copyWith(
-          status: AuthStatus.unauthenticated,
-          error: result.message ?? 'Erro ao entrar como convidado',
-        );
-      }
-    } catch (e) {
-      state = state.copyWith(
-        status: AuthStatus.unauthenticated,
-        error: e.toString(),
-      );
-    }
-  }
 
   Future<void> register({
     required String email,
